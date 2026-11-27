@@ -5,6 +5,7 @@ export default defineNuxtConfig({
   devtools: { enabled: true },
   modules: ['@nuxt/eslint'],
   alias: {
+    '~engine': fileURLToPath(new URL('./engine', import.meta.url)),
     '~shared': fileURLToPath(new URL('./shared', import.meta.url)),
   },
   typescript: {

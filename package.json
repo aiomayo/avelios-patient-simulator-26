@@ -7,6 +7,7 @@
     "dev": "nuxt dev",
     "build": "nuxt build",
     "postinstall": "nuxt prepare",
+    "test": "vitest run",
     "lint": "eslint . && oxfmt --check",
     "typecheck": "nuxt typecheck"
   },

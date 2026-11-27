@@ -2,10 +2,12 @@
   "name": "vip",
   "private": true,
   "type": "module",
+  "packageManager": "pnpm@12.11.2",
   "scripts": {
     "dev": "nuxt dev",
     "build": "nuxt build",
     "postinstall": "nuxt prepare",
+    "lint": "eslint . && oxfmt --check",
     "typecheck": "nuxt typecheck"
   },
   "dependencies": {
@@ -33,6 +35,5 @@
     "typescript": "^6.0.3",
     "vitest": "^5.1.2",
     "vue-tsc": "^3.3.14"
-  },
-  "packageManager": "pnpm@12.11.2"
+  }
 }

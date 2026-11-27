@@ -1,0 +1,21 @@
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "lib": ["ES2023"],
+    "module": "Preserve",
+    "moduleResolution": "Bundler",
+    "types": ["node"],
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    "paths": {
+      "~engine": ["../engine/index.ts"],
+      "~engine/*": ["../engine/*"],
+      "~shared/*": ["../shared/*"]
+    }
+  },
+  "include": ["./**/*.ts", "../engine/**/*.ts", "../shared/**/*.ts"]
+}

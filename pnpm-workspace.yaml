@@ -1,0 +1,4 @@
+allowBuilds:
+  '@livekit/local-inference': false
+  esbuild: true
+  vue-demi: true

@@ -1,4 +1,3 @@
-import { spawnSync } from 'node:child_process'
 import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { createInterface } from 'node:readline/promises'
 import { z } from 'zod'
@@ -58,11 +57,6 @@ function loadConfig(): VoiceConfig {
   }
 }
 
-function fetchAvatars() {
-  const { status } = spawnSync('pnpm', ['avatars'], { stdio: 'inherit' })
-  if (status !== 0) fail('Could not fetch the avatar models.')
-}
-
 async function request(url: string, body?: unknown): Promise<Response> {
   const response = await fetch(url, {
     method: body === undefined ? 'GET' : 'POST',
@@ -104,7 +98,6 @@ ensureEnvFile()
 process.loadEnvFile(ENV_FILE)
 await askForMissingSettings()
 const { llm } = loadConfig()
-fetchAvatars()
 
 if (llm.provider === 'ollama') {
   try {

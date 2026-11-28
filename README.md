@@ -23,8 +23,7 @@ pnpm dev
 
 1. creates `.env` from `.env.example` when there is none,
 2. asks in the terminal for the keys that are still empty and saves them to `.env`,
-3. downloads the avatar models into `public/avatars/`,
-4. with `LLM_PROVIDER=ollama`, pulls `llama3.2:1b` and creates the `vip-patient` model.
+3. with `LLM_PROVIDER=ollama`, pulls `llama3.2:1b` and creates the `vip-patient` model.
 
 Steps that are already done are skipped, so later starts go straight to the servers. You need two accounts for the keys:
 
@@ -40,6 +39,13 @@ When the web server starts it applies pending migrations from `drizzle/`. If the
 empty it then seeds the default cases from `engine/config/cases.ts`. After that the database owns the
 data: edits and deletions from the persona editor persist, and deleted defaults are not seeded again.
 To start over, delete the database file. The agent reads from the same file.
+
+The 3D models of the default cases are committed in `public/avatars/`. To give a default case a new
+model, put the `.glb` there, commit it and set `avatar.model` and `avatar.rig` in
+`engine/config/cases.ts`. A test in `database/seedModels.test.ts` fails when a default case points to
+a model that is missing or has a different rig. Models uploaded in the persona editor are stored in
+`.data/avatars/` instead and are not committed. `pnpm avatars --force` downloads the three stock
+models again from their sources and reapplies the shirt textures from `scripts/avatar-textures/`.
 
 After changing `database/schema.ts`, run `pnpm db:generate` and commit the new migration.
 

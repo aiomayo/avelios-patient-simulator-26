@@ -10,28 +10,23 @@ interface ScriptLine {
   move?: BodyToolCall
 }
 
-const CHEST_PAIN_SCRIPT: ScriptLine[] = [
+const HEART_ATTACK_SCRIPT: ScriptLine[] = [
   {
     speaker: 'patient',
-    text: "Hello, doctor. Sorry, I'm a bit out of breath.",
-    move: { hands: 'raise', reason: 'Greets the doctor while catching his breath' },
+    text: 'Hello, doctor. Thank you for seeing me so quickly.',
+    move: { hands: 'raise', reason: 'Greets the doctor politely' },
   },
   {
     speaker: 'student',
-    text: "Hi Mr Hayes, I'm Sam, one of the medical students. What's brought you in today?",
+    text: "Hello Mrs Müller, I'm Sam, one of the medical students. What's brought you in today?",
   },
   {
     speaker: 'patient',
-    text: 'It feels like someone is sitting on my chest.',
-    move: { face: 'wince', reason: 'The chest pressure hurts as he describes it' },
+    text: 'My chest hurts, doctor. It has been pressing for a while now.',
+    move: { face: 'wince', reason: 'The chest pain hurts as she describes it' },
   },
-  { speaker: 'student', text: 'That sounds frightening. When did it start?' },
-  {
-    speaker: 'patient',
-    text: 'About forty-five minutes ago. I was carrying the shopping up the stairs.',
-  },
-  { speaker: 'student', text: 'Does the pain go anywhere else?' },
-  { speaker: 'patient', text: 'Into my left arm, and up into my jaw.' },
+  { speaker: 'student', text: 'That sounds frightening. Does the pain go anywhere else?' },
+  { speaker: 'patient', text: 'A little into my left arm.' },
   { speaker: 'student', text: 'Could you hold both arms straight out in front of you, palms up?' },
   {
     speaker: 'patient',
@@ -39,24 +34,24 @@ const CHEST_PAIN_SCRIPT: ScriptLine[] = [
     move: {
       limbs: [{ limb: 'both_arms', raise: 90, direction: 'front', palm: 'up' }],
       seconds: 6,
-      reason: 'The student asked him to hold his arms out',
+      reason: 'The student asked her to hold her arms out',
     },
   },
-  { speaker: 'student', text: 'Have you felt sick or sweaty with it?' },
+  { speaker: 'student', text: 'Do you have any medical conditions?' },
   {
     speaker: 'patient',
-    text: "Yes, both. I haven't been sick though.",
-    move: { head: 'nod', reason: 'Confirms the nausea and sweating' },
+    text: 'High blood pressure. I take pills for it.',
+    move: { head: 'nod', reason: 'Confirms her blood pressure problem' },
   },
-  { speaker: 'student', text: 'Has anyone in your family had heart problems?' },
+  { speaker: 'student', text: 'Have you ever smoked?' },
   {
     speaker: 'patient',
-    text: 'My father died of a heart attack. He was sixty-one.',
+    text: 'For thirty years, yes. But not any more.',
     mood: 'sad',
-    move: { mood: 'sad', gaze: 'down', reason: 'Thinking about his father makes him sad' },
+    move: { mood: 'sad', gaze: 'down', reason: 'She is not proud of having smoked' },
   },
   { speaker: 'student', text: 'Is there anything you are particularly worried about?' },
-  { speaker: 'patient', text: "That it's my heart, like my dad. And I can't lose my licence." },
+  { speaker: 'patient', text: "That it's my heart. And that I can't live on my own any more." },
 ]
 
 const TYPED_REPLY = "It's hard to put into words, doctor. It just doesn't feel right."
@@ -262,7 +257,7 @@ export function useSimulatedInterview(hold?: string): InterviewDriver {
     store.setPatientState('listening')
     store.setPhase('live')
 
-    const script = patient.id === 'chest-pain' ? CHEST_PAIN_SCRIPT : GENERIC_SCRIPT
+    const script = patient.id === 'gertrud-heart-attack' ? HEART_ATTACK_SCRIPT : GENERIC_SCRIPT
     for (const [index, line] of script.entries()) {
       if (cancelled) return
       await enqueue(() => say(line, `sim-${index}`))

@@ -4,7 +4,7 @@ import { INSTRUMENTS } from '~engine/config/instruments'
 import { reviewVitals, takeReading, vitalVerdict } from '~engine/domain/instruments'
 import { INSTRUMENT_IDS } from '~engine/schemas/instrument'
 
-const chestPain = PATIENT_CASES.find((patientCase) => patientCase.id === 'chest-pain')!
+const heartAttack = PATIENT_CASES.find((patientCase) => patientCase.id === 'gertrud-heart-attack')!
 
 describe('instruments', () => {
   it('cover every instrument id exactly once', () => {
@@ -22,22 +22,22 @@ describe('instruments', () => {
 
 describe('takeReading', () => {
   it('returns only the vital the instrument measures', () => {
-    expect(takeReading(chestPain, 'bp')).toEqual({
+    expect(takeReading(heartAttack, 'bp')).toEqual({
       instrument: 'bp',
       label: 'BP',
-      value: '152/94',
+      value: '162/96',
       unit: 'mmHg',
     })
   })
 
   it('does not include the indication or rationale', () => {
-    const keys = Object.keys(takeReading(chestPain, 'pulse') ?? {})
+    const keys = Object.keys(takeReading(heartAttack, 'pulse') ?? {})
     expect(keys).not.toContain('indicated')
     expect(keys).not.toContain('rationale')
   })
 
   it('returns undefined when the case has no such vital', () => {
-    expect(takeReading({ ...chestPain, vitals: [] }, 'temp')).toBeUndefined()
+    expect(takeReading({ ...heartAttack, vitals: [] }, 'temp')).toBeUndefined()
   })
 })
 
@@ -52,14 +52,14 @@ describe('vitalVerdict', () => {
 
 describe('reviewVitals', () => {
   it('returns one review per instrument in kit order', () => {
-    expect(reviewVitals(chestPain, []).map((review) => review.instrument)).toEqual([
+    expect(reviewVitals(heartAttack, []).map((review) => review.instrument)).toEqual([
       ...INSTRUMENT_IDS,
     ])
   })
 
   it('judges each vital against what was measured', () => {
     const verdicts = Object.fromEntries(
-      reviewVitals(chestPain, ['pulse', 'temp']).map((review) => [
+      reviewVitals(heartAttack, ['pulse', 'temp']).map((review) => [
         review.instrument,
         review.verdict,
       ]),
@@ -73,14 +73,14 @@ describe('reviewVitals', () => {
   })
 
   it('reveals readings only for measured vitals', () => {
-    const reviews = reviewVitals(chestPain, ['bp'])
-    expect(reviews.find((review) => review.instrument === 'bp')?.reading?.value).toBe('152/94')
+    const reviews = reviewVitals(heartAttack, ['bp'])
+    expect(reviews.find((review) => review.instrument === 'bp')?.reading?.value).toBe('162/96')
     for (const review of reviews.filter((entry) => entry.instrument !== 'bp')) {
       expect(review.reading).toBeUndefined()
     }
   })
 
   it('ignores duplicate measurements', () => {
-    expect(reviewVitals(chestPain, ['bp', 'bp'])).toEqual(reviewVitals(chestPain, ['bp']))
+    expect(reviewVitals(heartAttack, ['bp', 'bp'])).toEqual(reviewVitals(heartAttack, ['bp']))
   })
 })

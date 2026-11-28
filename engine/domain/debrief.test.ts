@@ -11,7 +11,7 @@ import {
 import { type DebriefEvaluation, DebriefRequestSchema, type Verdict } from '~engine/schemas/debrief'
 import type { TranscriptEntry } from '~engine/schemas/transcript'
 
-const chestPain = PATIENT_CASES.find((patientCase) => patientCase.id === 'chest-pain')!
+const heartAttack = PATIENT_CASES.find((patientCase) => patientCase.id === 'gertrud-heart-attack')!
 
 const entry = (id: string, speaker: TranscriptEntry['speaker'], text: string): TranscriptEntry => ({
   id,
@@ -32,39 +32,41 @@ const evaluation = (verdicts: Record<string, Verdict>): DebriefEvaluation => ({
 describe('scoreDebrief', () => {
   it('scores covered as 1, partial as 0.5 and missed as 0', () => {
     const score = scoreDebrief(
-      chestPain,
+      heartAttack,
       evaluation({ intro: 'covered', open: 'partial', onset: 'missed' }),
     )
     expect(score.earned).toBe(1.5)
-    expect(score.possible).toBe(chestPain.checklist.length)
-    expect(score.percent).toBe(Math.round((1.5 / chestPain.checklist.length) * 100))
+    expect(score.possible).toBe(heartAttack.checklist.length)
+    expect(score.percent).toBe(Math.round((1.5 / heartAttack.checklist.length) * 100))
     expect(score.covered).toBe(1)
     expect(score.partial).toBe(1)
-    expect(score.missed).toBe(chestPain.checklist.length - 2)
+    expect(score.missed).toBe(heartAttack.checklist.length - 2)
   })
 
   it('gives 100 when everything is covered', () => {
-    const all = Object.fromEntries(chestPain.checklist.map((item) => [item.id, 'covered' as const]))
-    expect(scoreDebrief(chestPain, evaluation(all)).percent).toBe(100)
+    const all = Object.fromEntries(
+      heartAttack.checklist.map((item) => [item.id, 'covered' as const]),
+    )
+    expect(scoreDebrief(heartAttack, evaluation(all)).percent).toBe(100)
   })
 
   it('treats items without a verdict as missed and ignores unknown ids', () => {
-    const score = scoreDebrief(chestPain, evaluation({ 'not-an-item': 'covered' }))
+    const score = scoreDebrief(heartAttack, evaluation({ 'not-an-item': 'covered' }))
     expect(score.earned).toBe(0)
     expect(score.percent).toBe(0)
     expect(score.categories.flatMap((category) => category.items)).toHaveLength(
-      chestPain.checklist.length,
+      heartAttack.checklist.length,
     )
   })
 
   it('uses the first verdict when an id is repeated', () => {
     const repeated = evaluation({ intro: 'missed' })
     repeated.items.push({ id: 'intro', verdict: 'covered', evidence: 'x' })
-    expect(scoreDebrief(chestPain, repeated).earned).toBe(0)
+    expect(scoreDebrief(heartAttack, repeated).earned).toBe(0)
   })
 
   it('groups items by category in checklist order and drops evidence for missed items', () => {
-    const score = scoreDebrief(chestPain, evaluation({ intro: 'covered', pmh: 'missed' }))
+    const score = scoreDebrief(heartAttack, evaluation({ intro: 'covered', pmh: 'missed' }))
     expect(score.categories.map((category) => category.category)).toEqual([
       'rapport',
       'complaint',
@@ -84,9 +86,9 @@ describe('scoreDebrief', () => {
 
 describe('buildDebriefReport', () => {
   it('adds the hidden case details and cleans up lists', () => {
-    const report = buildDebriefReport(chestPain, evaluation({ intro: 'covered' }))
-    expect(report.diagnosis).toBe(chestPain.diagnosis)
-    expect(report.differentials).toEqual(chestPain.differentials)
+    const report = buildDebriefReport(heartAttack, evaluation({ intro: 'covered' }))
+    expect(report.diagnosis).toBe(heartAttack.diagnosis)
+    expect(report.differentials).toEqual(heartAttack.differentials)
     expect(report.strengths).toEqual(['You opened well.'])
     expect(report.summary).toBe('A focused history.')
     expect(report.communication.structure).toBe('strong')
@@ -100,10 +102,10 @@ describe('buildDebriefPrompt', () => {
   ]
 
   it('lists every checklist id and the formatted transcript', () => {
-    const prompt = buildDebriefPrompt(chestPain, transcript)
-    for (const item of chestPain.checklist) expect(prompt.user).toContain(`- ${item.id}: `)
+    const prompt = buildDebriefPrompt(heartAttack, transcript)
+    for (const item of heartAttack.checklist) expect(prompt.user).toContain(`- ${item.id}: `)
     expect(prompt.user).toContain('Patient: Hello, doctor.\nStudent: What brings you in?')
-    expect(prompt.user).toContain(chestPain.diagnosis)
+    expect(prompt.user).toContain(heartAttack.diagnosis)
     expect(prompt.system).toContain('covered')
   })
 })
@@ -146,7 +148,11 @@ describe('resolveDebriefConfig', () => {
 
 describe('DebriefRequestSchema', () => {
   it('accepts a valid request and rejects an oversized transcript', () => {
-    const valid = { caseId: 'chest-pain', transcript: [entry('1', 'student', 'Hi')], durationMs: 5 }
+    const valid = {
+      caseId: 'gertrud-heart-attack',
+      transcript: [entry('1', 'student', 'Hi')],
+      durationMs: 5,
+    }
     expect(DebriefRequestSchema.safeParse(valid).success).toBe(true)
     const tooMany = Array.from({ length: 401 }, (_, index) => entry(String(index), 'student', 'Hi'))
     expect(DebriefRequestSchema.safeParse({ ...valid, transcript: tooMany }).success).toBe(false)

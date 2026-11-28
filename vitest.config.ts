@@ -9,7 +9,7 @@ export default defineConfig({
     },
   },
   test: {
-    include: ['engine/**/*.test.ts', 'shared/**/*.test.ts'],
+    include: ['engine/**/*.test.ts', 'server/**/*.test.ts', 'shared/**/*.test.ts'],
     environment: 'node',
   },
 })

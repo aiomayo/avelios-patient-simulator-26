@@ -29,7 +29,26 @@ cp .env.example .env
    - `LIVEKIT_API_KEY`
    - `LIVEKIT_API_SECRET`
 
-`DATABASE_URL` is not used yet.
+`DATABASE_URL` points to the SQLite file. The default in `.env.example` is
+`.data/vip.sqlite`.
+
+### Database and patient seed
+
+Patient data lives in `patients/patients.json` and is imported into SQLite with:
+
+```bash
+pnpm db:seed
+```
+
+The command creates the database directory, runs pending TypeORM migrations and upserts all
+patients. Their conditions, medication and other information are stored as related patient facts.
+Running the seed again is safe: seeded patients are updated and their facts are replaced without
+creating duplicates.
+
+The API exposes the persisted data through `GET /api/patients` and
+`GET /api/patients/:id`. The existing interview cases still come from
+`engine/config/cases.ts`; the database-backed patient seed is intentionally separate from those
+more detailed simulation cases.
 
 ### Local voice stack
 
@@ -84,6 +103,7 @@ Replies are capped at 150 tokens. The agent uses LiveKit's hosted turn detector 
 pnpm dev          # Nuxt dev server on http://localhost:3000
 pnpm dev:agent    # agent worker in watch mode
 pnpm dev:all      # both in parallel
+pnpm db:seed      # migrate SQLite and import patients/patients.json
 pnpm voice:setup  # download speech models, create the Ollama model
 pnpm build        # production build into .output/
 pnpm test         # Vitest
@@ -95,6 +115,9 @@ pnpm exec oxfmt   # format all files
 ## API
 
 `GET /api/health` returns `{ "status": "ok", "time": "<ISO date>" }`.
+
+`GET /api/patients` returns all patients from SQLite with their facts.
+`GET /api/patients/:id` returns one patient or 404.
 
 `POST /api/livekit/token` takes `{ "room": string, "identity": string }` and returns `{ "token", "url" }`. An invalid body returns 400, missing LiveKit keys return 503.
 

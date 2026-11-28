@@ -49,6 +49,7 @@ import {
   toReplyDebugMessage,
 } from '~engine'
 import { APP_NAME, BODY_RPC_METHOD, CASE_ATTRIBUTE, DEBUG_TOPIC } from '~shared/constants'
+import { warmOllama, warmSpeech } from './warmup'
 
 if (existsSync('.env')) process.loadEnvFile('.env')
 
@@ -221,11 +222,16 @@ class PatientAgent extends voice.Agent {
 }
 
 export default defineAgent({
+  prewarm: async () => {
+    if (speaches) await warmSpeech(speaches, config)
+  },
   entry: async (ctx: JobContext) => {
     await ctx.connect()
     const participant = await ctx.waitForParticipant()
     const patientCase = getCase(participant.attributes[CASE_ATTRIBUTE])
     log().info(`agent joined ${ctx.room.name} as ${patientCase?.id ?? 'default patient'}`)
+
+    if (config.llm.provider === 'ollama') void warmOllama(config.llm)
 
     const publishDebug = (message: DebugMessage) => {
       ctx.room.localParticipant

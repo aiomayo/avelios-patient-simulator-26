@@ -11,8 +11,20 @@ import {
 } from '@livekit/agents'
 import * as anthropic from '@livekit/agents-plugin-anthropic'
 import * as openai from '@livekit/agents-plugin-openai'
+import OpenAI from 'openai'
 import { z } from 'zod'
-import { PATIENT_INSTRUCTIONS, type LlmConfig, type VoiceConfig, resolveVoiceConfig } from '~engine'
+import {
+  PATIENT_INSTRUCTIONS,
+  type LlmConfig,
+  type SpeechVoice,
+  type SttConfig,
+  type TtsConfig,
+  VOICE_DEFAULTS,
+  type VoiceConfig,
+  resolveTtsVoice,
+  resolveTurnHandling,
+  resolveVoiceConfig,
+} from '~engine'
 import { APP_NAME } from '~shared/constants'
 
 if (existsSync('.env')) process.loadEnvFile('.env')
@@ -44,12 +56,77 @@ function loadVoiceConfig(): VoiceConfig {
 const config = loadVoiceConfig()
 
 const SPEACHES_API_KEY = 'speaches'
+const OLLAMA_API_KEY = 'ollama'
+
+const speachesBaseURL =
+  config.stt.provider === 'speaches'
+    ? config.stt.baseURL
+    : config.tts.provider === 'speaches'
+      ? config.tts.baseURL
+      : undefined
+
+const speaches = speachesBaseURL
+  ? new OpenAI({
+      baseURL: speachesBaseURL,
+      apiKey: SPEACHES_API_KEY,
+      maxRetries: 1,
+      timeout: VOICE_DEFAULTS.speechTimeoutMs,
+    })
+  : undefined
+
+type AnthropicChat = Parameters<anthropic.LLM['chat']>[0]
+
+class EffortLLM extends anthropic.LLM {
+  readonly #effort: string
+
+  constructor(options: ConstructorParameters<typeof anthropic.LLM>[0], effort: string) {
+    super(options)
+    this.#effort = effort
+  }
+
+  override chat(options: AnthropicChat) {
+    const extraKwargs = { ...options.extraKwargs, output_config: { effort: this.#effort } }
+    return super.chat({ ...options, extraKwargs })
+  }
+}
 
 function createLlm(llm: LlmConfig) {
   if (llm.provider === 'anthropic') {
-    return new anthropic.LLM({ model: llm.model, apiKey: llm.apiKey })
+    return new EffortLLM(
+      { model: llm.model, apiKey: llm.apiKey, maxTokens: llm.maxReplyTokens },
+      llm.effort,
+    )
   }
-  return openai.LLM.withOllama({ model: llm.model, baseURL: llm.baseURL })
+  return new openai.LLM({
+    model: llm.model,
+    baseURL: llm.baseURL,
+    apiKey: OLLAMA_API_KEY,
+    maxCompletionTokens: llm.maxReplyTokens,
+  })
+}
+
+function createStt(stt: SttConfig) {
+  if (stt.provider === 'livekit') {
+    return new inference.STT({ model: stt.model, language: stt.language })
+  }
+  return new openai.STT({
+    client: speaches,
+    apiKey: SPEACHES_API_KEY,
+    model: stt.model,
+    language: stt.language,
+    temperature: 0,
+    useRealtime: false,
+  })
+}
+
+function createTts(tts: TtsConfig, { model, voice }: SpeechVoice) {
+  if (tts.provider === 'livekit') return new inference.TTS({ model, voice })
+  return new openai.TTS({
+    client: speaches,
+    apiKey: SPEACHES_API_KEY,
+    model,
+    voice: voice as openai.TTSVoices,
+  })
 }
 
 export default defineAgent({
@@ -57,22 +134,28 @@ export default defineAgent({
     await ctx.connect()
     log().info(`agent joined ${ctx.room.name}`)
 
+    const expressive = config.tts.provider === 'livekit'
+    const speechVoice = resolveTtsVoice(config.tts)
+    const turn = resolveTurnHandling(config)
+    const retry = { retryIntervalMs: VOICE_DEFAULTS.retryIntervalMs }
+
     const session = new voice.AgentSession({
       vad: new inference.VAD(),
-      stt: new openai.STT({
-        baseURL: config.stt.baseURL,
-        apiKey: SPEACHES_API_KEY,
-        model: config.stt.model,
-        language: config.stt.language,
-        useRealtime: false,
-      }),
+      stt: createStt(config.stt),
       llm: createLlm(config.llm),
-      tts: new openai.TTS({
-        baseURL: config.tts.baseURL,
-        apiKey: SPEACHES_API_KEY,
-        model: config.tts.model,
-        voice: config.tts.voice as openai.TTSVoices,
-      }),
+      tts: createTts(config.tts, speechVoice),
+      expressive,
+      turnHandling: {
+        turnDetection: new inference.TurnDetector(turn.turnDetector),
+        endpointing: turn.endpointing,
+        interruption: turn.interruption,
+        preemptiveGeneration: turn.preemptiveGeneration,
+      },
+      connOptions: {
+        llmConnOptions: { ...retry, maxRetry: 2, timeoutMs: VOICE_DEFAULTS.llmTimeoutMs },
+        sttConnOptions: { ...retry, maxRetry: 2, timeoutMs: VOICE_DEFAULTS.speechTimeoutMs },
+        ttsConnOptions: { ...retry, maxRetry: 1, timeoutMs: VOICE_DEFAULTS.speechTimeoutMs },
+      },
     })
 
     await session.start({

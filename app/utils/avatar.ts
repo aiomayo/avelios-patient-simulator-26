@@ -43,6 +43,12 @@ const RIG_PRESETS: Record<AvatarRig, RigPreset> = {
   },
 }
 
+export const STAGE_LIGHT = {
+  lightAmbientIntensity: 0.9,
+  lightDirectColor: 0xffe9d6,
+  lightDirectIntensity: 12,
+} as const
+
 export function avatarUrl(model: string): string {
   return `/avatars/${model}`
 }

@@ -8,9 +8,9 @@
           :model-value="selected"
           :items="tabs"
           label="Patient files"
-          add-label="Admit"
+          add-label="Add"
           @update:model-value="select"
-          @add="admit"
+          @add="add"
         />
       </template>
 
@@ -50,13 +50,13 @@
       >
         <div class="empty">
           <p v-if="store.failed">The patient files could not be loaded.</p>
-          <p v-else>Admit a patient to start the first file.</p>
+          <p v-else>Add a patient to start the first file.</p>
           <button
             type="button"
             class="button-ink focus-ring h-11 px-5"
-            @click="store.failed ? reload() : admit()"
+            @click="store.failed ? reload() : add()"
           >
-            {{ store.failed ? 'Try again' : 'Admit a patient' }}
+            {{ store.failed ? 'Try again' : 'Add a patient' }}
           </button>
         </div>
       </ClipboardSheet>
@@ -102,7 +102,7 @@ const saving = ref(false)
 const announcement = ref('')
 const formId = useId()
 const form = useTemplateRef<HTMLFormElement>('form')
-let admitted = 0
+let added = 0
 
 const keys = computed(() => [...store.personas.map((persona) => persona.id), ...freshKeys.value])
 
@@ -176,9 +176,9 @@ function focusInvalid() {
   target?.focus()
 }
 
-function admit() {
-  admitted += 1
-  const key = `new-${admitted}`
+function add() {
+  added += 1
+  const key = `new-${added}`
   drafts.value[key] = blankCase()
   freshKeys.value = [...freshKeys.value, key]
   show(key, 'slide-left')

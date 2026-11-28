@@ -1,7 +1,12 @@
 <template>
   <div class="admission">
     <div class="likeness">
-      <PersonaPortrait v-model="file.avatar" :name="file.name" :error="error('avatar.model')" />
+      <PersonaPortrait
+        v-model="file.avatar"
+        :name="file.name"
+        :sex="file.sex"
+        :error="error('avatar.model')"
+      />
       <PaperField
         v-model="file.avatar.mood"
         label="Mood"

@@ -37,6 +37,21 @@
       />
     </label>
     <p :id="`${id}-hint`" class="paper-hint">{{ hint }}</p>
+    <UModal
+      v-if="avatar.model"
+      v-model:open="previewing"
+      :title="name || 'Patient'"
+      description="Drag to turn, scroll to zoom."
+      :ui="{ body: 'p-0 sm:p-0' }"
+    >
+      <button type="button" class="paper-action preview-open">
+        <UIcon name="i-lucide-person-standing" class="size-4" />
+        Preview
+      </button>
+      <template #body>
+        <PersonaPreview :avatar="avatar" :sex="sex" />
+      </template>
+    </UModal>
     <p v-if="shownError" :id="`${id}-error`" class="paper-error">{{ shownError }}</p>
   </div>
 </template>
@@ -45,10 +60,11 @@
 import { AVATAR_MODEL_EXTENSION, AVATAR_MODEL_MAX_MB } from '~engine/config/avatar'
 import { avatarFileProblem } from '~engine/domain/avatarModel'
 import type { Avatar, AvatarUpload } from '~engine/schemas/avatar'
+import type { CaseSummary } from '~engine/schemas/case'
 
 const ACCEPT = `${AVATAR_MODEL_EXTENSION},model/gltf-binary`
 
-const props = defineProps<{ name: string; error?: string }>()
+const props = defineProps<{ name: string; sex: CaseSummary['sex']; error?: string }>()
 
 const avatar = defineModel<Avatar>({ required: true })
 
@@ -56,6 +72,7 @@ const id = useId()
 const over = ref(false)
 const busy = ref(false)
 const problem = ref('')
+const previewing = ref(false)
 
 const shownError = computed(() => problem.value || props.error)
 
@@ -160,6 +177,10 @@ async function upload(file: File) {
   color: var(--paper-print);
   font-size: 0.8125rem;
   font-weight: 500;
+}
+
+.preview-open {
+  justify-self: start;
 }
 
 .frame-note.busy {

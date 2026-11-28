@@ -33,9 +33,7 @@ const SCENE = {
   cameraZoomEnable: false,
   modelFPS: 30,
   modelMovementFactor: 0.25,
-  lightAmbientIntensity: 0.9,
-  lightDirectColor: 0xffe9d6,
-  lightDirectIntensity: 12,
+  ...STAGE_LIGHT,
   avatarIdleEyeContact: 0.5,
   avatarSpeakingEyeContact: 0.7,
 } as const

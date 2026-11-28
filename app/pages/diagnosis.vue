@@ -1,15 +1,15 @@
 <template>
   <div class="diagnosis">
     <h1 class="sr-only">Your diagnosis</h1>
-    <ClipboardBoard v-if="patient">
+    <div v-if="patient && wide" class="bust-column">
+      <PatientBust class="bust" :avatar="patient.avatar" />
+    </div>
+    <ClipboardBoard v-if="patient" class="board">
       <ClipboardSheet sheet-key="diagnosis" :title="patient.name">
         <template #title>
           <span class="who">
-            <PatientAvatar :name="patient.name" :avatar="patient.avatar" />
-            <span class="who-text">
-              {{ patient.name }}
-              <span class="who-meta">{{ patient.occupation }}, {{ patient.age }}</span>
-            </span>
+            {{ patient.name }}
+            <span class="who-meta">{{ patient.occupation }}, {{ patient.age }}</span>
           </span>
         </template>
         <form :id="formId" class="file" novalidate @submit.prevent="submit">
@@ -53,8 +53,16 @@
 import { tidyAnswer } from '~engine/domain/diagnosis'
 import type { DiagnosisAnswer } from '~engine/schemas/diagnosis'
 
+const WIDE_QUERY = '(min-width: 64rem)'
+
 const store = useInterviewStore()
 const formId = useId()
+const wide = ref(false)
+let wideQuery: MediaQueryList | null = null
+
+function syncWide() {
+  wide.value = wideQuery?.matches ?? false
+}
 
 const patient = computed(() => (store.phase === 'ended' ? store.patient : null))
 const draft = reactive<DiagnosisAnswer>({ diagnosis: '', differentials: [], reasoning: '' })
@@ -77,6 +85,9 @@ async function skip() {
 }
 
 onMounted(async () => {
+  wideQuery = window.matchMedia(WIDE_QUERY)
+  wideQuery.addEventListener('change', syncWide)
+  syncWide()
   if (!store.restore() || !store.patient) return await navigateTo('/')
   if (store.answer) {
     draft.diagnosis = store.answer.diagnosis
@@ -84,6 +95,8 @@ onMounted(async () => {
     draft.reasoning = store.answer.reasoning
   }
 })
+
+onBeforeUnmount(() => wideQuery?.removeEventListener('change', syncWide))
 
 useHead({ title: 'Diagnosis' })
 </script>
@@ -96,12 +109,6 @@ useHead({ title: 'Diagnosis' })
 }
 
 .who {
-  display: flex;
-  align-items: center;
-  gap: 0.875rem;
-}
-
-.who-text {
   display: grid;
 }
 
@@ -147,9 +154,41 @@ useHead({ title: 'Diagnosis' })
   padding-inline: 1.5rem;
 }
 
+.bust-column {
+  display: none;
+}
+
 @media (min-width: 64rem) {
   .diagnosis {
+    --bust-tuck: 4rem;
+    --bust-w: min(min(82dvh, 46rem) * 0.8, 100vw - 48rem + var(--bust-tuck));
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
     padding-top: 4rem;
+  }
+
+  .bust-column {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-self: stretch;
+    width: calc(var(--bust-w) - var(--bust-tuck));
+    margin-bottom: -1rem;
+  }
+
+  .bust {
+    position: sticky;
+    bottom: 0;
+    width: var(--bust-w);
+    margin-right: calc(var(--bust-tuck) * -1);
+    pointer-events: none;
+  }
+
+  .board {
+    flex: none;
+    margin-inline: 0;
   }
 }
 </style>

@@ -22,8 +22,21 @@ const RENDER_PIXELS = 320
 const MAX_PIXEL_RATIO = 2
 const MAX_STEP_SECONDS = 0.05
 const FIELD_OF_VIEW = 12
-const FRAME_HEIGHT = 6.4
-const FRAME_DROP = 0.55
+const ARM_DROP = (78 * Math.PI) / 180
+const ARMS = [
+  ['LeftArm', 'LeftForeArm'],
+  ['RightArm', 'RightForeArm'],
+] as const
+
+export interface PortraitFraming {
+  height: number
+  drop: number
+}
+
+export const PORTRAIT_FRAMINGS = {
+  head: { height: 6.4, drop: 0.55 },
+  bust: { height: 11, drop: 2.7 },
+} as const satisfies Record<string, PortraitFraming>
 const KEY_LIGHT = { color: 0xffe9d6, intensity: 1.6, position: [0.6, 0.9, 2] } as const
 const GAZE_REACH = 520
 const GAZE_STIFFNESS = 9
@@ -66,8 +79,8 @@ interface Sitter {
   scene: Scene
   joints: Joint[]
   morphs: Map<EyeMorph, MorphSlot[]>
-  eye: Vector3
-  focus: Vector3
+  center: Vector3
+  span: number
 }
 
 interface Studio {
@@ -87,6 +100,9 @@ interface Portrait {
   canvas: HTMLCanvasElement
   context: CanvasRenderingContext2D
   model: string
+  framing: PortraitFraming
+  eye: Vector3 | null
+  focus: Vector3 | null
   yaw: Spring
   pitch: Spring
   blinkedAt: number
@@ -173,6 +189,29 @@ async function open(): Promise<Studio> {
 
   const renderer = new three.WebGLRenderer({ antialias: true, alpha: true })
   renderer.setSize(RENDER_PIXELS, RENDER_PIXELS, false)
+  const lowered = new three.Quaternion()
+  const parentTurn = new three.Quaternion()
+
+  function lowerArms(root: Object3D) {
+    for (const [armName, foreName] of ARMS) {
+      const arm = root.getObjectByName(armName)
+      const fore = root.getObjectByName(foreName)
+      if (!arm?.parent || !fore) continue
+      const from = fore
+        .getWorldPosition(new three.Vector3())
+        .sub(arm.getWorldPosition(new three.Vector3()))
+        .normalize()
+      const to = new three.Vector3(
+        Math.sign(from.x) * Math.cos(ARM_DROP),
+        -Math.sin(ARM_DROP),
+        0,
+      ).normalize()
+      lowered.setFromUnitVectors(from, to)
+      arm.parent.getWorldQuaternion(parentTurn)
+      arm.quaternion.premultiply(parentTurn).premultiply(lowered).premultiply(parentTurn.invert())
+      arm.updateMatrixWorld(true)
+    }
+  }
   renderer.outputColorSpace = three.SRGBColorSpace
   renderer.toneMapping = three.ACESFilmicToneMapping
 
@@ -192,17 +231,15 @@ async function open(): Promise<Studio> {
     light.position.set(...KEY_LIGHT.position)
     scene.add(root, light)
     scene.updateMatrixWorld(true)
+    lowerArms(root)
 
     const left = root.getObjectByName('LeftEye')
     const right = root.getObjectByName('RightEye')
     if (!left || !right) throw new Error('Avatar has no eye bones')
-    const focus = left.getWorldPosition(new three.Vector3())
+    const center = left.getWorldPosition(new three.Vector3())
     const other = right.getWorldPosition(new three.Vector3())
-    const span = focus.distanceTo(other)
-    focus.add(other).multiplyScalar(0.5)
-    focus.y -= FRAME_DROP * span
-    const distance = (FRAME_HEIGHT * span) / 2 / Math.tan((FIELD_OF_VIEW * Math.PI) / 360)
-    const eye = focus.clone().setZ(focus.z + distance)
+    const span = center.distanceTo(other)
+    center.add(other).multiplyScalar(0.5)
 
     const joints: Joint[] = []
     for (const [name, share] of Object.entries(TURN)) {
@@ -230,7 +267,7 @@ async function open(): Promise<Studio> {
       }
     })
 
-    return { scene, joints, morphs, eye, focus }
+    return { scene, joints, morphs, center, span }
   }
 
   return {
@@ -256,9 +293,17 @@ function enqueue<T>(room: Studio, task: () => Promise<T>): Promise<T> {
   return run
 }
 
+function cameraFor(sitter: Sitter, framing: PortraitFraming) {
+  const focus = sitter.center.clone()
+  focus.y -= framing.drop * sitter.span
+  const distance = (framing.height * sitter.span) / 2 / Math.tan((FIELD_OF_VIEW * Math.PI) / 360)
+  return { focus, eye: focus.clone().setZ(focus.z + distance) }
+}
+
 async function warm(room: Studio, sitter: Sitter): Promise<Sitter> {
-  room.camera.position.copy(sitter.eye)
-  room.camera.lookAt(sitter.focus)
+  const { eye, focus } = cameraFor(sitter, PORTRAIT_FRAMINGS.head)
+  room.camera.position.copy(eye)
+  room.camera.lookAt(focus)
   await room.renderer.compileAsync(sitter.scene, room.camera)
   const pending = new Set<Texture>()
   sitter.scene.traverse((node) => {
@@ -321,15 +366,30 @@ function aim(portrait: Portrait) {
     return
   }
   const rect = portrait.canvas.getBoundingClientRect()
-  const origin = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+  const eyeLine = 0.5 - portrait.framing.drop / portrait.framing.height
+  const origin = { x: rect.left + rect.width / 2, y: rect.top + rect.height * eyeLine }
   const gaze = gazeToward(origin, pointer, GAZE_REACH)
   portrait.yaw.target = gaze.yaw
   portrait.pitch.target = gaze.pitch
 }
 
+function fit(room: Studio, canvas: HTMLCanvasElement) {
+  const scale = Math.max(1, RENDER_PIXELS / Math.min(canvas.width, canvas.height))
+  const width = Math.round(canvas.width * scale)
+  const height = Math.round(canvas.height * scale)
+  const target = room.renderer.domElement
+  if (target.width !== width || target.height !== height)
+    room.renderer.setSize(width, height, false)
+  const aspect = width / height
+  if (room.camera.aspect !== aspect) {
+    room.camera.aspect = aspect
+    room.camera.updateProjectionMatrix()
+  }
+}
+
 function paint(room: Studio, portrait: Portrait, now: number, seconds: number): boolean {
-  const { sitter, canvas, context } = portrait
-  if (!sitter) return false
+  const { sitter, canvas, context, eye, focus } = portrait
+  if (!sitter || !eye || !focus) return false
 
   aim(portrait)
   const turned = advanceSpring(portrait.yaw, seconds)
@@ -341,8 +401,9 @@ function paint(room: Studio, portrait: Portrait, now: number, seconds: number): 
   portrait.moving = moving
 
   pose(room, sitter, portrait.yaw.value, portrait.pitch.value, blink)
-  room.camera.position.copy(sitter.eye)
-  room.camera.lookAt(sitter.focus)
+  fit(room, canvas)
+  room.camera.position.copy(eye)
+  room.camera.lookAt(focus)
   room.renderer.render(sitter.scene, room.camera)
   context.clearRect(0, 0, canvas.width, canvas.height)
   context.drawImage(room.renderer.domElement, 0, 0, canvas.width, canvas.height)
@@ -391,6 +452,8 @@ function blink() {
 function lose() {
   for (const portrait of portraits) {
     portrait.sitter = null
+    portrait.eye = null
+    portrait.focus = null
     portrait.ready.value = false
   }
   halt()
@@ -472,6 +535,7 @@ async function hang(portrait: Portrait) {
   const sitter = await sit(room, portrait.model)
   if (room.closed || studio !== room || !portraits.has(portrait)) return
   portrait.sitter = sitter
+  Object.assign(portrait, cameraFor(sitter, portrait.framing))
   wake()
 }
 
@@ -490,6 +554,7 @@ export async function warmPortraits(models: readonly string[]) {
 export function usePortrait(
   canvas: Ref<HTMLCanvasElement | null>,
   avatar: () => Avatar | undefined,
+  framing: PortraitFraming = PORTRAIT_FRAMINGS.head,
 ) {
   const ready = ref(false)
   let portrait: Portrait | null = null
@@ -500,13 +565,17 @@ export function usePortrait(
     const context = el?.getContext('2d')
     if (!el || !model || !context) return
 
-    const pixels = Math.round(el.clientWidth * Math.min(MAX_PIXEL_RATIO, window.devicePixelRatio))
-    el.width = pixels
-    el.height = pixels
+    const ratio = Math.min(MAX_PIXEL_RATIO, window.devicePixelRatio)
+    el.width = Math.round(el.clientWidth * ratio)
+    el.height = Math.round(el.clientHeight * ratio)
+    if (el.width === 0 || el.height === 0) return
     portrait = {
       canvas: el,
       context,
       model,
+      framing,
+      eye: null,
+      focus: null,
       yaw: spring(0, GAZE_STIFFNESS),
       pitch: spring(0, GAZE_STIFFNESS),
       blinkedAt: Number.NEGATIVE_INFINITY,

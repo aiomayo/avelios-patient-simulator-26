@@ -3,6 +3,8 @@ import { type LlmConfig, type SpeechConfig, VOICE_DEFAULTS } from '~engine'
 
 const WARMUP_PHRASE = 'Hello.'
 const OLLAMA_LOOKUP_TIMEOUT_MS = 3000
+const SERVER_POLL_INTERVAL_MS = 2000
+const SERVER_POLL_TIMEOUT_MS = 2000
 const OLLAMA_LOAD_TIMEOUT_MS = 60000
 
 function reason(error: unknown): string {
@@ -22,14 +24,31 @@ async function load(name: string, url: string, body?: unknown): Promise<void> {
     await response.arrayBuffer()
     log().info(`${name} loaded in ${Math.round(performance.now() - started)} ms`)
   } catch (error) {
-    log().warn(
-      `could not load ${name}: ${reason(error)}. ` +
-        'Is the mlx-audio server running (pnpm voice:mlx)?',
-    )
+    log().warn(`could not load ${name}: ${reason(error)}`)
   }
 }
 
+async function serverReady(baseURL: string): Promise<boolean> {
+  const deadline = performance.now() + VOICE_DEFAULTS.mlxLoadTimeoutMs
+  let announced = false
+  while (performance.now() < deadline) {
+    try {
+      const response = await fetch(`${baseURL}/models`, {
+        signal: AbortSignal.timeout(SERVER_POLL_TIMEOUT_MS),
+      })
+      if (response.ok) return true
+    } catch {
+      if (!announced) log().info(`waiting for the mlx-audio server at ${baseURL}`)
+      announced = true
+    }
+    await new Promise((done) => setTimeout(done, SERVER_POLL_INTERVAL_MS))
+  }
+  log().warn(`no mlx-audio server at ${baseURL}. Start it with pnpm dev or pnpm voice:mlx.`)
+  return false
+}
+
 export async function warmSpeech({ stt, tts }: SpeechConfig): Promise<void> {
+  if (!(await serverReady(tts.baseURL))) return
   await load(
     `transcription model ${stt.model}`,
     `${stt.baseURL}/models?model_name=${encodeURIComponent(stt.model)}`,
@@ -52,7 +71,7 @@ export async function warmOllama(llm: Extract<LlmConfig, { provider: 'ollama' }>
     const names = (body.models ?? []).map((model) => model.name)
     if (!names.includes(llm.model) && !names.includes(`${llm.model}:latest`)) {
       log().error(
-        `Ollama has no model "${llm.model}". Run pnpm voice:setup, or set OLLAMA_MODEL to an installed model.`,
+        `Ollama has no model "${llm.model}". Run pnpm dev:setup, or set OLLAMA_MODEL to an installed model.`,
       )
       return
     }

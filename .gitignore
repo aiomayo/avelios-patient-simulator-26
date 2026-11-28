@@ -9,6 +9,9 @@ dist
 # Dependencies
 node_modules
 
+# uv, installed by `pnpm voice:mlx` when it is missing
+.uv
+
 # Logs
 logs
 *.log

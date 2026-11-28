@@ -9,6 +9,7 @@ export const DIAGNOSIS_PARTS = ['primary', 'differentials', 'reasoning'] as cons
 
 export const DiagnosisPartSchema = z.enum(DIAGNOSIS_PARTS)
 export const PrimaryVerdictSchema = z.enum(['correct', 'close', 'incorrect'])
+export const DiagnosisToneSchema = z.enum(['good', 'middle', 'poor'])
 
 export const DiagnosisAnswerSchema = z.object({
   diagnosis: z.string().trim().min(1).max(DIAGNOSIS_LIMITS.diagnosis),
@@ -34,6 +35,7 @@ export const DiagnosisEvaluationSchema = z.object({
       id: z.string(),
       named: z.boolean(),
       given: z.string(),
+      clue: z.string(),
     }),
   ),
   extraDifferentials: z.array(
@@ -46,11 +48,12 @@ export const DiagnosisEvaluationSchema = z.object({
     rating: RatingSchema,
     comment: z.string(),
   }),
-  tip: z.string(),
+  nextSteps: z.array(z.string()),
 })
 
 export type DiagnosisPart = z.infer<typeof DiagnosisPartSchema>
 export type PrimaryVerdict = z.infer<typeof PrimaryVerdictSchema>
+export type DiagnosisTone = z.infer<typeof DiagnosisToneSchema>
 export type DiagnosisAnswer = z.infer<typeof DiagnosisAnswerSchema>
 export type DiagnosisReviewRequest = z.infer<typeof DiagnosisReviewRequestSchema>
 export type DiagnosisEvaluation = z.infer<typeof DiagnosisEvaluationSchema>

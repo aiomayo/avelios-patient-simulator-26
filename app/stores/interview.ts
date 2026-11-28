@@ -1,7 +1,7 @@
 import { initialBody, moodFromExpression } from '~engine/domain/avatar'
 import { applySegment, type TranscriptSegment } from '~engine/domain/transcript'
 import type { DebriefReport } from '~engine/domain/debrief'
-import type { DiagnosisReport } from '~engine/domain/diagnosis'
+import { type DiagnosisReport, isCurrentDiagnosisReport } from '~engine/domain/diagnosis'
 import type { AvatarBody, AvatarMood, BodyMove } from '~engine/schemas/avatar'
 import type { CaseSummary } from '~engine/schemas/case'
 import type { DiagnosisAnswer } from '~engine/schemas/diagnosis'
@@ -172,7 +172,9 @@ export const useInterviewStore = defineStore('interview', () => {
       readings.value = stored.readings ?? []
       durationMs.value = stored.durationMs
       answer.value = stored.answer ?? null
-      diagnosisReview.value = stored.diagnosisReview ?? null
+      diagnosisReview.value = isCurrentDiagnosisReport(stored.diagnosisReview)
+        ? stored.diagnosisReview
+        : null
       phase.value = 'ended'
       return true
     } catch {

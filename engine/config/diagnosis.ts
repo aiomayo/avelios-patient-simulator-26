@@ -1,5 +1,17 @@
 import type { Rating } from '../schemas/debrief'
-import type { DiagnosisPart, PrimaryVerdict } from '../schemas/diagnosis'
+import type { DiagnosisPart, DiagnosisTone, PrimaryVerdict } from '../schemas/diagnosis'
+
+export const DIAGNOSIS_REPORT_VERSION = 2
+
+export const DIAGNOSIS_FEEDBACK_LIMITS = {
+  nextSteps: 3,
+} as const
+
+export const DIAGNOSIS_SCORE_BANDS: { tone: DiagnosisTone; from: number }[] = [
+  { tone: 'good', from: 70 },
+  { tone: 'middle', from: 40 },
+  { tone: 'poor', from: 0 },
+]
 
 export const DIAGNOSIS_LIMITS = {
   diagnosis: 500,
@@ -30,6 +42,18 @@ export const PRIMARY_VERDICT_LABELS: Record<PrimaryVerdict, string> = {
   correct: 'Correct',
   close: 'Close',
   incorrect: 'Incorrect',
+}
+
+export const PRIMARY_VERDICT_TONES: Record<PrimaryVerdict, DiagnosisTone> = {
+  correct: 'good',
+  close: 'middle',
+  incorrect: 'poor',
+}
+
+export const REASONING_TONES: Record<Rating, DiagnosisTone> = {
+  strong: 'good',
+  competent: 'middle',
+  developing: 'poor',
 }
 
 export const REASONING_POINTS: Record<Rating, number> = {

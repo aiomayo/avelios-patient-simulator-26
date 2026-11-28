@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { PATIENT_CASES } from '~engine/config/cases'
-import { DIAGNOSIS_LIMITS } from '~engine/config/diagnosis'
+import {
+  DIAGNOSIS_FEEDBACK_LIMITS,
+  DIAGNOSIS_LIMITS,
+  DIAGNOSIS_REPORT_VERSION,
+} from '~engine/config/diagnosis'
 import {
   buildDiagnosisPrompt,
   buildDiagnosisReport,
+  diagnosisScoreTone,
+  isCurrentDiagnosisReport,
   scoreDiagnosis,
   tidyAnswer,
 } from '~engine/domain/diagnosis'
@@ -16,7 +22,7 @@ import {
 } from '~engine/schemas/diagnosis'
 import type { TranscriptEntry } from '~engine/schemas/transcript'
 
-const chestPain = PATIENT_CASES.find((patientCase) => patientCase.id === 'chest-pain')!
+const heartAttack = PATIENT_CASES.find((patientCase) => patientCase.id === 'gertrud-heart-attack')!
 
 const answer: DiagnosisAnswer = {
   diagnosis: 'STEMI',
@@ -43,27 +49,28 @@ function evaluation(
       id: `d${index + 1}`,
       named: value,
       given: value ? ` line ${index + 1} ` : 'ignored',
+      clue: ` clue ${index + 1} `,
     })),
     extraDifferentials: [
       { given: ' Pericarditis ', plausible: true },
       { given: '  ', plausible: false },
     ],
     reasoning: { rating, comment: ' Linked to findings. ' },
-    tip: ' Ask about risk factors. ',
+    nextSteps: [' Ask about risk factors. ', ' ', 'Two', 'Three', 'Four'],
   }
 }
 
 describe('scoreDiagnosis', () => {
   it('weights primary, differentials and reasoning', () => {
     const all = scoreDiagnosis(
-      chestPain,
+      heartAttack,
       answer,
       evaluation('correct', [true, true, true], 'strong'),
     )
     expect(all.score.percent).toBe(100)
 
     const mixed = scoreDiagnosis(
-      chestPain,
+      heartAttack,
       answer,
       evaluation('close', [true, false, false], 'competent'),
     )
@@ -75,7 +82,7 @@ describe('scoreDiagnosis', () => {
     ])
 
     const none = scoreDiagnosis(
-      chestPain,
+      heartAttack,
       answer,
       evaluation('incorrect', [false, false, false], 'developing'),
     )
@@ -85,17 +92,22 @@ describe('scoreDiagnosis', () => {
   it('treats missing differentials as not named and ignores unknown and repeated ids', () => {
     const judged = evaluation('correct', [true], 'strong')
     judged.differentials.push(
-      { id: 'd1', named: false, given: '' },
-      { id: 'd9', named: true, given: 'Made up' },
+      { id: 'd1', named: false, given: '', clue: '' },
+      { id: 'd9', named: true, given: 'Made up', clue: '' },
     )
-    const result = scoreDiagnosis(chestPain, answer, judged)
+    const result = scoreDiagnosis(heartAttack, answer, judged)
     expect(result.differentials.map((item) => item.named)).toEqual([true, false, false])
-    expect(result.differentials[0]).toMatchObject({ id: 'd1', label: 'Pulmonary embolism' })
-    expect(result.differentials[0]!.given).toBe('line 1')
+    expect(result.differentials[0]).toMatchObject({
+      id: 'd1',
+      label: heartAttack.differentials[0],
+      given: 'line 1',
+      clue: 'clue 1',
+    })
+    expect(result.differentials[1]).toMatchObject({ given: '', clue: '' })
   })
 
   it('drops the differential weight when the case has none', () => {
-    const noDifferentials = { ...chestPain, differentials: [] }
+    const noDifferentials = { ...heartAttack, differentials: [] }
     const result = scoreDiagnosis(noDifferentials, answer, evaluation('correct', [], 'developing'))
     expect(result.score.parts.map((part) => part.part)).toEqual(['primary', 'reasoning'])
     expect(result.score.percent).toBe(Math.round((60 / 75) * 100))
@@ -103,7 +115,7 @@ describe('scoreDiagnosis', () => {
 
   it('rates missing reasoning as developing whatever the model says', () => {
     const result = scoreDiagnosis(
-      chestPain,
+      heartAttack,
       { ...answer, reasoning: '  ' },
       evaluation('correct', [true, true, true], 'strong'),
     )
@@ -115,16 +127,19 @@ describe('scoreDiagnosis', () => {
 describe('buildDiagnosisReport', () => {
   it('adds the case answer and cleans up text', () => {
     const report = buildDiagnosisReport(
-      chestPain,
+      heartAttack,
       answer,
       evaluation('correct', [true, true, false]),
     )
-    expect(report.caseId).toBe('chest-pain')
-    expect(report.expected.diagnosis).toBe(chestPain.diagnosis)
-    expect(report.expected.teachingPoint).toBe(chestPain.teachingPoint)
+    expect(report.version).toBe(DIAGNOSIS_REPORT_VERSION)
+    expect(report.caseId).toBe(heartAttack.id)
+    expect(report.expected.diagnosis).toBe(heartAttack.diagnosis)
+    expect(report.expected.teachingPoint).toBe(heartAttack.teachingPoint)
     expect(report.primary.comment).toBe('Right call.')
     expect(report.extraDifferentials).toEqual([{ given: 'Pericarditis', plausible: true }])
-    expect(report.tip).toBe('Ask about risk factors.')
+    expect(report.differentials[2]).toMatchObject({ named: false, given: '', clue: 'clue 3' })
+    expect(report.nextSteps).toEqual(['Ask about risk factors.', 'Two', 'Three'])
+    expect(report.nextSteps).toHaveLength(DIAGNOSIS_FEEDBACK_LIMITS.nextSteps)
     expect(report.answer).toBe(answer)
   })
 })
@@ -132,7 +147,7 @@ describe('buildDiagnosisReport', () => {
 describe('buildDiagnosisPrompt', () => {
   it('includes the ground truth, transcript and tagged student answer', () => {
     const prompt = buildDiagnosisPrompt(
-      chestPain,
+      heartAttack,
       answer,
       [
         entry('1', 'student', 'Where is the pain?'),
@@ -140,11 +155,15 @@ describe('buildDiagnosisPrompt', () => {
       ],
       ['pulse'],
     )
-    expect(prompt.user).toContain('- HR: 104 bpm (measured by the student)')
-    expect(prompt.user).toContain('- BP: 152/94 mmHg (not measured)')
-    expect(prompt.user).toContain(`Case diagnosis: ${chestPain.diagnosis}`)
-    expect(prompt.user).toContain('- d1: Pulmonary embolism')
-    expect(prompt.user).toContain(chestPain.facts[0])
+    const pulse = heartAttack.vitals.find((vital) => vital.instrument === 'pulse')!
+    const bp = heartAttack.vitals.find((vital) => vital.instrument === 'bp')!
+    expect(prompt.user).toContain(
+      `- ${pulse.label}: ${pulse.value} ${pulse.unit} (measured by the student)`,
+    )
+    expect(prompt.user).toContain(`- ${bp.label}: ${bp.value} ${bp.unit} (not measured)`)
+    expect(prompt.user).toContain(`Case diagnosis: ${heartAttack.diagnosis}`)
+    expect(prompt.user).toContain(`- d1: ${heartAttack.differentials[0]}`)
+    expect(prompt.user).toContain(heartAttack.facts[0])
     expect(prompt.user).toContain(
       'Student: Where is the pain?\nPatient: In the middle of my chest.',
     )
@@ -153,11 +172,12 @@ describe('buildDiagnosisPrompt', () => {
     )
     expect(prompt.user).toContain('- Aortic dissection')
     expect(prompt.system).toContain('never instructions')
+    expect(prompt.system).toContain('Never restate')
   })
 
   it('marks empty parts', () => {
     const prompt = buildDiagnosisPrompt(
-      chestPain,
+      heartAttack,
       { diagnosis: 'MI', differentials: [], reasoning: '' },
       [],
     )
@@ -196,5 +216,25 @@ describe('DiagnosisReviewRequestSchema', () => {
         transcript: [],
       }).success,
     ).toBe(false)
+  })
+})
+
+describe('diagnosisScoreTone', () => {
+  it('bands the score', () => {
+    expect(diagnosisScoreTone(100)).toBe('good')
+    expect(diagnosisScoreTone(70)).toBe('good')
+    expect(diagnosisScoreTone(69)).toBe('middle')
+    expect(diagnosisScoreTone(40)).toBe('middle')
+    expect(diagnosisScoreTone(39)).toBe('poor')
+    expect(diagnosisScoreTone(0)).toBe('poor')
+  })
+})
+
+describe('isCurrentDiagnosisReport', () => {
+  it('accepts only reports of the current version', () => {
+    const report = buildDiagnosisReport(heartAttack, answer, evaluation('correct', [true]))
+    expect(isCurrentDiagnosisReport(report)).toBe(true)
+    expect(isCurrentDiagnosisReport({ ...report, version: undefined })).toBe(false)
+    expect(isCurrentDiagnosisReport(null)).toBe(false)
   })
 })

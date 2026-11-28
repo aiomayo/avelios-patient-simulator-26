@@ -7,6 +7,7 @@ import {
   LIMB_KINDS,
   LIMB_LABELS,
   LIMB_LIMITS,
+  LIMB_MOTION,
   LIMB_PAIRS,
   LIMB_PALM_LABELS,
   type FramePart,
@@ -35,6 +36,14 @@ export interface ResolvedLimbs {
   poses: LimbPoses
   rested: LimbSide[]
   notes: string[]
+}
+
+export type LimbEase = 'in' | 'out' | 'in_out'
+
+export interface LimbStep {
+  limbs: LimbPoses
+  ms: number
+  ease: LimbEase
 }
 
 export interface LimbDirections {
@@ -228,4 +237,72 @@ export function describeLimbs(limbs: LimbPoses): string[] {
 
 export function limbParts(limbs: LimbPoses): FramePart[] {
   return LIMB_SIDES.filter((side) => limbs[side]).map((side) => LIMB_FRAME_PARTS[side])
+}
+
+const REST: LimbPose = { raise: 0, direction: 'front', bend: 0 }
+
+function angle(a: Vec3, b: Vec3): number {
+  return Math.acos(Math.min(1, Math.max(-1, dot(a, b)))) / DEGREE
+}
+
+export function limbSwing(side: LimbSide, from?: LimbPose, to?: LimbPose): number {
+  const a = limbDirections(side, from ?? REST)
+  const b = limbDirections(side, to ?? REST)
+  return Math.max(angle(a.upper, b.upper), angle(a.lower, b.lower))
+}
+
+function travelMs(swing: number): number {
+  const ms = LIMB_MOTION.startMs + swing * LIMB_MOTION.msPerDegree
+  return Math.round(Math.min(LIMB_MOTION.maxMs, Math.max(LIMB_MOTION.minMs, ms)))
+}
+
+function upperSwing(side: LimbSide, from?: LimbPose, to?: LimbPose): number {
+  return angle(limbDirections(side, from ?? REST).upper, limbDirections(side, to ?? REST).upper)
+}
+
+function waypoint(from: LimbPose | undefined, to: LimbPose | undefined): LimbPose {
+  const high = (to?.raise ?? 0) >= (from?.raise ?? 0) ? (to ?? REST) : (from ?? REST)
+  const via: LimbPose = { raise: LIMB_MOTION.viaRaise, direction: high.direction, bend: high.bend }
+  const hand = to ? to.hand : high.hand
+  const palm = to ? to.palm : high.palm
+  if (hand) via.hand = hand
+  if (palm) via.palm = palm
+  return via
+}
+
+function widest(swings: number[]): number {
+  return swings.reduce((most, swing) => Math.max(most, swing), 0)
+}
+
+export function limbSteps(from: LimbPoses, to: LimbPoses): LimbStep[] {
+  const via: LimbPoses = {}
+  let turns = false
+  for (const side of LIMB_SIDES) {
+    const start = from[side]
+    const end = to[side]
+    if (upperSwing(side, start, end) > LIMB_MOTION.viaAbove) {
+      via[side] = waypoint(start, end)
+      turns = true
+    } else if (end) via[side] = end
+  }
+  if (!turns) {
+    const swing = widest(LIMB_SIDES.map((side) => limbSwing(side, from[side], to[side])))
+    return [{ limbs: to, ms: travelMs(swing), ease: 'in_out' }]
+  }
+  const first = LIMB_SIDES.map((side) => limbSwing(side, from[side], via[side]))
+  const second = LIMB_SIDES.map((side) => limbSwing(side, via[side], to[side]))
+  const total = travelMs(widest(first.map((swing, i) => swing + (second[i] ?? 0))))
+  const share = widest(first) / Math.max(1, widest(first) + widest(second))
+  const lead = Math.round(total * share)
+  return [
+    { limbs: via, ms: lead, ease: 'in' },
+    { limbs: to, ms: total - lead, ease: 'out' },
+  ]
+}
+
+export function easeLimb(ease: LimbEase, alpha: number): number {
+  const t = Math.min(1, Math.max(0, alpha))
+  if (ease === 'in') return t * t
+  if (ease === 'out') return 1 - (1 - t) * (1 - t)
+  return t * t * t * (t * (6 * t - 15) + 10)
 }

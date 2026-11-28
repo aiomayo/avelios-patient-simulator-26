@@ -189,6 +189,15 @@ describe('stepCamera', () => {
     expect(next.pose.z).toBeLessThan(raised.pose.z)
   })
 
+  it('glides instead of catching up when the move was planned', () => {
+    const start = stepCamera(null, bust, view, 16)
+    const sudden = stepCamera(start, raised, view, 16)
+    const planned = stepCamera(start, raised, view, 16, false, true)
+    expect(planned.motion).toBe('glide')
+    expect(planned.pose.z).toBeGreaterThan(start.pose.z)
+    expect(planned.pose.z).toBeLessThan(sudden.pose.z)
+  })
+
   it('waits before it moves back in, then glides', () => {
     let glide = stepCamera(null, raised, view, 16)
     glide = stepCamera(glide, bust, view, FRAME_MOTION.holdMs / 2)

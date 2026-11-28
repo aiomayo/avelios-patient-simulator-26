@@ -96,6 +96,15 @@ export const LIMB_LIMITS: Record<LimbKind, LimbLimit> = {
   leg: { raise: { front: 120, diagonal: 90, side: 45, across: 30, back: 30 }, bend: 140 },
 }
 
+export const LIMB_MOTION = {
+  minMs: 600,
+  maxMs: 1400,
+  startMs: 450,
+  msPerDegree: 4.5,
+  viaAbove: 120,
+  viaRaise: 90,
+} as const
+
 export const LIMB_DIRECTION_DEGREES: Record<LimbDirection, number> = {
   front: 0,
   diagonal: 45,

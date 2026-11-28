@@ -256,6 +256,7 @@ export function stepCamera(
   view: FrameView,
   dt: number,
   instant = false,
+  planned = false,
 ): CameraGlide {
   if (!glide) {
     return {
@@ -277,7 +278,7 @@ export function stepCamera(
   const calmMs = urgent || reshot ? 0 : glide.calmMs + elapsed
   const kept = { aim, shot: target.shot, calmMs }
   let motion: CameraMotion = glide.motion
-  if (urgent) motion = 'catch_up'
+  if (urgent) motion = planned ? 'glide' : 'catch_up'
   else if (
     motion === 'rest' &&
     calmMs >= FRAME_MOTION.holdMs &&

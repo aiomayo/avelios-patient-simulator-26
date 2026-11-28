@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import {
   describeLimbs,
+  easeLimb,
   expandLimbs,
   limbDirections,
   limbParts,
+  limbSteps,
+  limbSwing,
   limitLimb,
   resolveLimbs,
 } from '~engine/domain/limbs'
+import { LIMB_MOTION } from '~engine/config/avatar'
 import type { Vec3 } from '~engine/domain/framing'
 import type { LimbPose } from '~engine/schemas/avatar'
 
@@ -225,5 +229,91 @@ describe('limbParts', () => {
       'left_leg',
     ])
     expect(limbParts({})).toEqual([])
+  })
+})
+
+describe('limbSwing', () => {
+  it('measures how far the limb travels in degrees', () => {
+    expect(limbSwing('left_arm', undefined, pose(90))).toBeCloseTo(90)
+    expect(limbSwing('left_arm', pose(90), pose(90, { direction: 'side' }))).toBeCloseTo(90)
+    expect(limbSwing('right_leg', pose(30), pose(30))).toBeCloseTo(0)
+  })
+
+  it('counts a bending joint as travel', () => {
+    expect(limbSwing('left_arm', pose(90), pose(90, { bend: 60 }))).toBeCloseTo(60)
+  })
+})
+
+describe('limbSteps', () => {
+  it('moves in one step that takes longer the farther the limbs travel', () => {
+    const small = limbSteps({}, { left_arm: pose(20) })
+    const large = limbSteps({}, { left_arm: pose(110) })
+    expect(small).toHaveLength(1)
+    expect(large).toHaveLength(1)
+    expect(small[0]!.limbs).toEqual({ left_arm: pose(20) })
+    expect(large[0]!.ms).toBeGreaterThan(small[0]!.ms)
+  })
+
+  it('stays within the shortest and longest move', () => {
+    expect(limbSteps({}, {})[0]!.ms).toBe(LIMB_MOTION.minMs)
+    const steps = limbSteps({}, { left_arm: pose(180), right_arm: pose(180) })
+    const total = steps.reduce((sum, step) => sum + step.ms, 0)
+    expect(total).toBeLessThanOrEqual(LIMB_MOTION.maxMs)
+  })
+
+  it('raises an arm overhead through the front instead of swinging it backward', () => {
+    const steps = limbSteps({}, { left_arm: pose(180), right_arm: pose(180) })
+    expect(steps).toHaveLength(2)
+    expect(steps[0]!.limbs).toEqual({
+      left_arm: pose(LIMB_MOTION.viaRaise),
+      right_arm: pose(LIMB_MOTION.viaRaise),
+    })
+    expect(steps[1]!.limbs).toEqual({ left_arm: pose(180), right_arm: pose(180) })
+  })
+
+  it('lowers a raised arm the way it went up', () => {
+    const up = pose(170, { direction: 'side', palm: 'down' })
+    const steps = limbSteps({ right_arm: up }, {})
+    expect(steps).toHaveLength(2)
+    expect(steps[0]!.limbs).toEqual({ right_arm: { ...up, raise: LIMB_MOTION.viaRaise } })
+    expect(steps[1]!.limbs).toEqual({})
+  })
+
+  it('splits the time so the limb keeps its speed through the waypoint', () => {
+    const [first, second] = limbSteps({}, { left_arm: pose(180) })
+    expect(first!.ms).toBeCloseTo(second!.ms, -1)
+    expect([first!.ease, second!.ease]).toEqual(['in', 'out'])
+    const speed = (ease: 'in' | 'out', at: number, ms: number) =>
+      (easeLimb(ease, at + 0.001) - easeLimb(ease, at - 0.001)) / (0.002 * ms)
+    expect(speed('in', 0.999, first!.ms)).toBeCloseTo(speed('out', 0.001, second!.ms), 4)
+  })
+
+  it('moves the other limbs straight to their target in the first step', () => {
+    const steps = limbSteps({}, { left_arm: pose(180), left_leg: pose(30) })
+    expect(steps[0]!.limbs.left_leg).toEqual(pose(30))
+    expect(steps[1]!.limbs.left_leg).toEqual(pose(30))
+  })
+
+  it('takes the hand and palm of the target at the waypoint', () => {
+    const steps = limbSteps({}, { left_arm: pose(180, { palm: 'forward', hand: 'open' }) })
+    expect(steps[0]!.limbs.left_arm).toEqual(
+      pose(LIMB_MOTION.viaRaise, { palm: 'forward', hand: 'open' }),
+    )
+  })
+})
+
+describe('easeLimb', () => {
+  it('starts at 0 and ends at 1 for every ease', () => {
+    for (const ease of ['in', 'out', 'in_out'] as const) {
+      expect(easeLimb(ease, 0)).toBe(0)
+      expect(easeLimb(ease, 1)).toBe(1)
+      expect(easeLimb(ease, 2)).toBe(1)
+    }
+  })
+
+  it('starts and stops gently when it moves in one step', () => {
+    expect(easeLimb('in_out', 0.05)).toBeLessThan(0.01)
+    expect(easeLimb('in_out', 0.5)).toBeCloseTo(0.5)
+    expect(easeLimb('in_out', 0.95)).toBeGreaterThan(0.99)
   })
 })

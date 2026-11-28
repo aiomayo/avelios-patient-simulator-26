@@ -160,8 +160,8 @@ useHead({ title: 'Diagnosis' })
 
 @media (min-width: 64rem) {
   .diagnosis {
-    --bust-w: min(min(78dvh, 52rem) * 0.8, (100vw - 48rem) / 0.75);
-    --bust-tuck: calc(var(--bust-w) * 0.25);
+    --bust-w: min(min(78dvh, 52rem) * 0.8, (100vw - 48rem) / 0.92);
+    --bust-tuck: calc(var(--bust-w) * 0.08);
     display: flex;
     justify-content: center;
     padding-top: 4rem;

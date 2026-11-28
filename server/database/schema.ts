@@ -13,6 +13,11 @@ import {
 export const PATIENT_SEXES = ['female', 'male'] as const
 export const PATIENT_FACT_KINDS = ['pre-existing-condition', 'medication', 'information'] as const
 
+export const avatarModels = sqliteTable('avatar_model', {
+  id: integer().primaryKey({ autoIncrement: true }),
+  fileName: text('file_name').notNull().unique(),
+})
+
 export const patients = sqliteTable(
   'patient',
   {
@@ -21,6 +26,9 @@ export const patients = sqliteTable(
     lastName: text('last_name').notNull(),
     age: integer().notNull(),
     sex: text({ enum: PATIENT_SEXES }).notNull(),
+    avatarModelId: integer('avatar_model_id').references(() => avatarModels.id, {
+      onDelete: 'set null',
+    }),
     chattiness: real().notNull(),
     friendliness: real().notNull(),
     pain: real().notNull(),
@@ -35,6 +43,7 @@ export const patients = sqliteTable(
   },
   (table) => [
     index('IDX_patient_illness').on(table.illness),
+    index('IDX_patient_avatar_model_id').on(table.avatarModelId),
     check('CHK_patient_age', sql`${table.age} > 0`),
     check('CHK_patient_sex', sql`${table.sex} IN ('female', 'male')`),
     check('CHK_patient_chattiness', sql`${table.chattiness} BETWEEN -1 AND 1`),

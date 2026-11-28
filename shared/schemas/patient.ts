@@ -2,6 +2,8 @@ import { z } from 'zod'
 
 const ScoreSchema = z.coerce.number().min(-1).max(1)
 
+export const AVATAR_MODEL_FILE_NAME = /^[\w-]+(?:\.[\w-]+)*\.glb$/
+
 export const PatientFactSeedSchema = z.object({
   content: z.string().trim().min(1),
   transparency: ScoreSchema,
@@ -18,6 +20,7 @@ export const PatientSeedSchema = z.object({
   last_name: z.string().trim().min(1),
   age: z.coerce.number().int().positive(),
   sex: z.enum(['female', 'male']),
+  avatar_model: z.string().regex(AVATAR_MODEL_FILE_NAME),
   chattiness: ScoreSchema,
   friendliness: ScoreSchema,
   pain: ScoreSchema,

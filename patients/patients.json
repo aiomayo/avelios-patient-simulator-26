@@ -2,6 +2,7 @@
   "patients": [
     {
       "id": "gertrud-heart-attack",
+      "avatar_model": "mpfb.glb",
       "first_name": "Gertrud",
       "last_name": "Müller",
       "age": "78",
@@ -54,6 +55,7 @@
 
     {
       "id": "thomas-brain",
+      "avatar_model": "avatarsdk.glb",
       "first_name": "Thomas",
       "last_name": "Berger",
       "age": "32",
@@ -94,6 +96,7 @@
 
     {
       "id": "steffan-flu",
+      "avatar_model": "avatarsdk.glb",
       "first_name": "Steffan",
       "last_name": "Weber",
       "age": "41",
@@ -133,6 +136,7 @@
 
     {
       "id": "sara-sunstroke",
+      "avatar_model": "avaturn.glb",
       "first_name": "Sara",
       "last_name": "Fuchs",
       "age": "17",
@@ -188,6 +192,7 @@
 
     {
       "id": "tom-hypoglycemic",
+      "avatar_model": "avatarsdk.glb",
       "first_name": "Tom",
       "last_name": "Ritter",
       "age": "23",
@@ -245,6 +250,7 @@
 
     {
       "id": "jürgen-stroke",
+      "avatar_model": "avatarsdk.glb",
       "first_name": "Jürgen",
       "last_name": "Franke",
       "age": "82",

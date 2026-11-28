@@ -1,25 +1,43 @@
-import { asc, eq } from 'drizzle-orm'
+import { asc, eq, getTableColumns } from 'drizzle-orm'
+import { avatarModelUrl } from '../files/avatars'
 import type { AppDatabase } from './client'
-import { patientFacts, patients, type Patient, type PatientFact } from './schema'
+import { avatarModels, patientFacts, patients, type Patient, type PatientFact } from './schema'
 
+type AvatarModel = typeof avatarModels.$inferSelect
+type PatientWithModel = Patient & { avatarModel: AvatarModel | null }
 export interface PatientWithFacts extends Patient {
+  avatarModel: (AvatarModel & { url: string }) | null
   facts: PatientFact[]
 }
 
-function attachFacts(patients: Patient[], facts: PatientFact[]): PatientWithFacts[] {
+function withFacts(patient: PatientWithModel, facts: PatientFact[]): PatientWithFacts {
+  const { avatarModel } = patient
+  return {
+    ...patient,
+    avatarModel: avatarModel && { ...avatarModel, url: avatarModelUrl(avatarModel.fileName) },
+    facts,
+  }
+}
+
+function selectPatients(database: AppDatabase) {
+  return database
+    .select({ ...getTableColumns(patients), avatarModel: getTableColumns(avatarModels) })
+    .from(patients)
+    .leftJoin(avatarModels, eq(patients.avatarModelId, avatarModels.id))
+}
+
+function attachFacts(patients: PatientWithModel[], facts: PatientFact[]): PatientWithFacts[] {
   const factsByPatient = new Map<string, PatientFact[]>()
   for (const fact of facts) {
     const patientFacts = factsByPatient.get(fact.patientId) ?? []
     patientFacts.push(fact)
     factsByPatient.set(fact.patientId, patientFacts)
   }
-  return patients.map((patient) => ({ ...patient, facts: factsByPatient.get(patient.id) ?? [] }))
+  return patients.map((patient) => withFacts(patient, factsByPatient.get(patient.id) ?? []))
 }
 
 export function listPatients(database: AppDatabase): PatientWithFacts[] {
-  const patientRows = database
-    .select()
-    .from(patients)
+  const patientRows = selectPatients(database)
     .orderBy(asc(patients.lastName), asc(patients.firstName))
     .all()
   const facts = database
@@ -31,7 +49,7 @@ export function listPatients(database: AppDatabase): PatientWithFacts[] {
 }
 
 export function findPatient(database: AppDatabase, id: string): PatientWithFacts | undefined {
-  const patient = database.select().from(patients).where(eq(patients.id, id)).get()
+  const patient = selectPatients(database).where(eq(patients.id, id)).get()
   if (!patient) return undefined
   const facts = database
     .select()
@@ -39,5 +57,5 @@ export function findPatient(database: AppDatabase, id: string): PatientWithFacts
     .where(eq(patientFacts.patientId, id))
     .orderBy(asc(patientFacts.kind), asc(patientFacts.position))
     .all()
-  return { ...patient, facts }
+  return withFacts(patient, facts)
 }

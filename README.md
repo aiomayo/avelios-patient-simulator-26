@@ -39,13 +39,17 @@ Steps that are already done are skipped, so later starts go straight to the serv
 Patient data lives in `patients/patients.json` and is imported into SQLite with:
 
 ```bash
+pnpm avatars   # download the models into public/avatars/ if needed
 pnpm db:seed
 ```
 
-The command creates the database directory, runs pending Drizzle migrations and upserts all
-patients. Their conditions, medication and other information are stored as related patient facts.
-Running the seed again is safe: seeded patients are updated and their facts are replaced without
-creating duplicates.
+`pnpm db:seed` copies the GLB files from `public/avatars/` into `.data/static/avatars/`, runs
+pending Drizzle migrations and imports the patients and their model assignments from the JSON file.
+Each patient's `avatar_model` field names a source file. Running the seed again updates those assignments
+and replaces the seeded files and facts without creating duplicate records.
+
+Set `STATIC_FILES_DIR` to use a different persistent directory. Use the same setting for the seed
+command and the web server. Models can be fetched from `GET /static/avatars/:file` at runtime.
 
 The API exposes the persisted data through `GET /api/patients` and
 `GET /api/patients/:id`. The existing interview cases still come from
@@ -104,8 +108,8 @@ pnpm exec oxfmt   # format all files
 
 `GET /api/health` returns `{ "status": "ok", "time": "<ISO date>" }`.
 
-`GET /api/patients` returns all patients from SQLite with their facts.
-`GET /api/patients/:id` returns one patient or 404.
+`GET /api/patients` returns all patients from SQLite with their facts and `avatarModel` details, including the public model URL.
+`GET /api/patients/:id` returns one patient with the same fields or 404.
 
 `POST /api/livekit/token` takes `{ "room": string, "identity": string }` and returns `{ "token", "url" }`. An invalid body returns 400, missing LiveKit keys return 503.
 

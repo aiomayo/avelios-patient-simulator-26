@@ -7,6 +7,7 @@ import {
 } from '../../shared/schemas/patient'
 import type { AppDatabase } from './client'
 import {
+  avatarModels,
   patientFacts,
   patients,
   type NewPatient,
@@ -29,14 +30,33 @@ function toFacts(
   return facts.map((fact, position) => ({ patientId, kind, position, ...fact }))
 }
 
-export function seedPatients(database: AppDatabase, seedPatients: PatientSeed[]) {
+export function seedPatients(
+  database: AppDatabase,
+  seedPatients: PatientSeed[],
+  modelFiles: string[],
+) {
   return database.transaction((transaction) => {
+    if (modelFiles.length > 0) {
+      transaction
+        .insert(avatarModels)
+        .values(modelFiles.map((fileName) => ({ fileName })))
+        .onConflictDoNothing({ target: avatarModels.fileName })
+        .run()
+    }
+    const models = transaction
+      .select()
+      .from(avatarModels)
+      .where(inArray(avatarModels.fileName, modelFiles))
+      .all()
+    const modelIds = new Map(models.map(({ fileName, id }) => [fileName, id]))
+
     const patientRows: NewPatient[] = seedPatients.map((patient) => ({
       id: patient.id,
       firstName: patient.first_name,
       lastName: patient.last_name,
       age: patient.age,
       sex: patient.sex,
+      avatarModelId: modelIds.get(patient.avatar_model),
       chattiness: patient.chattiness,
       friendliness: patient.friendliness,
       pain: patient.pain,
@@ -47,6 +67,9 @@ export function seedPatients(database: AppDatabase, seedPatients: PatientSeed[])
     if (patientRows.length === 0) return { patients: 0, facts: 0 }
 
     for (const patient of patientRows) {
+      if (patient.avatarModelId === undefined) {
+        throw new Error(`No copied avatar model for seed patient ${patient.id}`)
+      }
       transaction
         .insert(patients)
         .values(patient)
@@ -57,6 +80,7 @@ export function seedPatients(database: AppDatabase, seedPatients: PatientSeed[])
             lastName: patient.lastName,
             age: patient.age,
             sex: patient.sex,
+            avatarModelId: patient.avatarModelId,
             chattiness: patient.chattiness,
             friendliness: patient.friendliness,
             pain: patient.pain,

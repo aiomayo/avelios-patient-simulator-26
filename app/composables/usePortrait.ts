@@ -35,7 +35,7 @@ export interface PortraitFraming {
 
 export const PORTRAIT_FRAMINGS = {
   head: { height: 6.4, drop: 0.55 },
-  bust: { height: 11, drop: 2.7 },
+  bust: { height: 9.5, drop: 2.1 },
 } as const satisfies Record<string, PortraitFraming>
 const KEY_LIGHT = { color: 0xffe9d6, intensity: 1.6, position: [0.6, 0.9, 2] } as const
 const GAZE_REACH = 520

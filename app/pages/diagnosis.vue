@@ -160,10 +160,9 @@ useHead({ title: 'Diagnosis' })
 
 @media (min-width: 64rem) {
   .diagnosis {
-    --bust-tuck: 4rem;
-    --bust-w: min(min(82dvh, 46rem) * 0.8, 100vw - 48rem + var(--bust-tuck));
+    --bust-w: min(min(78dvh, 52rem) * 0.8, (100vw - 48rem) / 0.75);
+    --bust-tuck: calc(var(--bust-w) * 0.25);
     display: flex;
-    align-items: flex-start;
     justify-content: center;
     padding-top: 4rem;
   }
@@ -188,7 +187,7 @@ useHead({ title: 'Diagnosis' })
 
   .board {
     flex: none;
-    margin-inline: 0;
+    margin: auto 0;
   }
 }
 </style>

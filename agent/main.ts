@@ -10,6 +10,7 @@ import {
   type llm,
   log,
   type stt,
+  version,
   voice,
 } from '@livekit/agents'
 import * as anthropic from '@livekit/agents-plugin-anthropic'
@@ -17,7 +18,9 @@ import * as openai from '@livekit/agents-plugin-openai'
 import OpenAI from 'openai'
 import { z } from 'zod'
 import {
+  DebugMessageSchema,
   PATIENT_INSTRUCTIONS,
+  type DebugMessage,
   type LlmConfig,
   type SpeechVoice,
   type SttConfig,
@@ -29,12 +32,15 @@ import {
   buildSttVocabulary,
   collapseRepetition,
   createSpokenTextFilter,
+  describePersona,
+  describePipeline,
   getCase,
   resolveTtsVoice,
   resolveTurnHandling,
   resolveVoiceConfig,
+  toReplyDebugMessage,
 } from '~engine'
-import { APP_NAME, CASE_ATTRIBUTE } from '~shared/constants'
+import { APP_NAME, CASE_ATTRIBUTE, DEBUG_TOPIC } from '~shared/constants'
 
 if (existsSync('.env')) process.loadEnvFile('.env')
 
@@ -201,6 +207,12 @@ export default defineAgent({
     const patientCase = getCase(participant.attributes[CASE_ATTRIBUTE])
     log().info(`agent joined ${ctx.room.name} as ${patientCase?.id ?? 'default patient'}`)
 
+    const publishDebug = (message: DebugMessage) => {
+      ctx.room.localParticipant
+        ?.sendText(JSON.stringify(message), { topic: DEBUG_TOPIC })
+        .catch((error: unknown) => log().warn({ error }, 'debug message not sent'))
+    }
+
     const expressive = config.tts.provider === 'livekit'
     const speechVoice = resolveTtsVoice(config.tts, patientCase)
     const vocabulary = buildSttVocabulary(patientCase)
@@ -229,6 +241,40 @@ export default defineAgent({
         : {}),
     })
 
+    session.on(voice.AgentSessionEventTypes.MetricsCollected, (event) => {
+      const message = DebugMessageSchema.safeParse({ kind: 'metric', metric: event.metrics })
+      if (message.success) publishDebug(message.data)
+    })
+
+    session.on(voice.AgentSessionEventTypes.ConversationItemAdded, ({ item }) => {
+      if (item.type !== 'message' || item.role !== 'assistant') return
+      const reply = toReplyDebugMessage(item.metrics)
+      if (reply) publishDebug(reply)
+    })
+
+    session.on(voice.AgentSessionEventTypes.Error, ({ error }) => {
+      const cause: unknown = 'error' in error ? error.error : error
+      const message = cause instanceof Error ? cause.message : String(cause)
+      log().error(`${error.type}: ${message}`)
+      publishDebug({
+        kind: 'error',
+        source: error.type,
+        message,
+        recoverable: error.recoverable,
+      })
+    })
+
+    session.on(voice.AgentSessionEventTypes.Close, ({ reason, error }) => {
+      log().info(`session closed: ${reason}`)
+      if (!error) return
+      publishDebug({
+        kind: 'error',
+        source: 'session',
+        message: `Session closed: ${reason}`,
+        recoverable: false,
+      })
+    })
+
     await session.start({
       agent: new PatientAgent({
         instructions: patientCase
@@ -236,6 +282,18 @@ export default defineAgent({
           : PATIENT_INSTRUCTIONS,
       }),
       room: ctx.room,
+    })
+
+    publishDebug({
+      kind: 'pipeline',
+      pipeline: describePipeline(config, speechVoice),
+      persona: describePersona(patientCase, config),
+      runtime: {
+        agents: version,
+        node: process.version,
+        room: ctx.room.name ?? '',
+        caseId: patientCase?.id,
+      },
     })
 
     if (patientCase) await session.say(patientCase.greeting)

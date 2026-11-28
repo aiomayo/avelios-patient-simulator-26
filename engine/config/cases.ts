@@ -102,14 +102,14 @@ export const PATIENT_CASES: PatientCase[] = [
   },
   {
     id: 'thomas-brain',
-    name: 'Thomas Berger',
+    name: 'Theresa Berger',
     age: 32,
-    sex: 'male',
+    sex: 'female',
     occupation: 'Software developer',
     setting: 'Emergency department',
     complaint: 'Dizziness and headache',
     quote: "I'm just a bit dizzy. It's probably nothing.",
-    triageNote: 'Dizzy with a headache. Graze on the forehead. Says he is fine.',
+    triageNote: 'Dizzy with a headache. Graze on the forehead. Says she is fine.',
     vitals: [
       {
         instrument: 'pulse',
@@ -143,7 +143,7 @@ export const PATIENT_CASES: PatientCase[] = [
         value: '36.6',
         unit: '°C',
         indicated: false,
-        rationale: 'Nothing in his story points to infection.',
+        rationale: 'Nothing in her story points to infection.',
       },
     ],
     difficulty: 'advanced',
@@ -162,10 +162,10 @@ export const PATIENT_CASES: PatientCase[] = [
     diagnosis: 'Traumatic brain injury',
     differentials: ['Concussion', 'Intracranial haemorrhage', 'Skull fracture'],
     teachingPoint:
-      'A patient who plays down his symptoms can hide the mechanism of injury. Dizziness and headache after a fall onto the head without a helmet need a careful head injury assessment and often imaging.',
-    voice: 'am_michael',
+      'A patient who plays down her symptoms can hide the mechanism of injury. Dizziness and headache after a fall onto the head without a helmet need a careful head injury assessment and often imaging.',
+    voice: 'af_bella',
     vocabulary: ['concussion', 'helmet', 'dizzy'],
-    avatar: { model: 'avatarsdk.glb', rig: 'avatarsdk', mood: 'neutral' },
+    avatar: { model: 'brunette.glb', rig: 'mpfb', mood: 'neutral' },
     checklist: [
       { id: 'intro', category: 'rapport', label: 'Introduces themselves and their role' },
       { id: 'open', category: 'rapport', label: 'Starts with an open question' },
@@ -175,7 +175,7 @@ export const PATIENT_CASES: PatientCase[] = [
       {
         id: 'head-strike',
         category: 'red-flags',
-        label: 'Whether he hit his head and wore a helmet',
+        label: 'Whether she hit her head and wore a helmet',
       },
       {
         id: 'neuro',
@@ -183,7 +183,7 @@ export const PATIENT_CASES: PatientCase[] = [
         label: 'Loss of consciousness, vomiting, confusion or vision changes',
       },
       { id: 'pmh', category: 'background', label: 'Past medical history and medication' },
-      { id: 'ice', category: 'perspective', label: 'His worries or what he thinks is going on' },
+      { id: 'ice', category: 'perspective', label: 'Her worries or what she thinks is going on' },
       { id: 'summary', category: 'perspective', label: 'Summarises or explains what happens next' },
     ],
   },

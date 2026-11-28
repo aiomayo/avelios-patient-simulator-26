@@ -21,11 +21,15 @@ import {
   type TtsConfig,
   VOICE_DEFAULTS,
   type VoiceConfig,
+  buildPatientInstructions,
+  buildSttPrompt,
+  buildSttVocabulary,
+  getCase,
   resolveTtsVoice,
   resolveTurnHandling,
   resolveVoiceConfig,
 } from '~engine'
-import { APP_NAME } from '~shared/constants'
+import { APP_NAME, CASE_ATTRIBUTE } from '~shared/constants'
 
 if (existsSync('.env')) process.loadEnvFile('.env')
 
@@ -105,7 +109,7 @@ function createLlm(llm: LlmConfig) {
   })
 }
 
-function createStt(stt: SttConfig) {
+function createStt(stt: SttConfig, vocabulary: string[]) {
   if (stt.provider === 'livekit') {
     return new inference.STT({ model: stt.model, language: stt.language })
   }
@@ -114,6 +118,7 @@ function createStt(stt: SttConfig) {
     apiKey: SPEACHES_API_KEY,
     model: stt.model,
     language: stt.language,
+    prompt: buildSttPrompt(vocabulary),
     temperature: 0,
     useRealtime: false,
   })
@@ -132,16 +137,19 @@ function createTts(tts: TtsConfig, { model, voice }: SpeechVoice) {
 export default defineAgent({
   entry: async (ctx: JobContext) => {
     await ctx.connect()
-    log().info(`agent joined ${ctx.room.name}`)
+    const participant = await ctx.waitForParticipant()
+    const patientCase = getCase(participant.attributes[CASE_ATTRIBUTE])
+    log().info(`agent joined ${ctx.room.name} as ${patientCase?.id ?? 'default patient'}`)
 
     const expressive = config.tts.provider === 'livekit'
-    const speechVoice = resolveTtsVoice(config.tts)
+    const speechVoice = resolveTtsVoice(config.tts, patientCase)
+    const vocabulary = buildSttVocabulary(patientCase)
     const turn = resolveTurnHandling(config)
     const retry = { retryIntervalMs: VOICE_DEFAULTS.retryIntervalMs }
 
     const session = new voice.AgentSession({
       vad: new inference.VAD(),
-      stt: createStt(config.stt),
+      stt: createStt(config.stt, vocabulary),
       llm: createLlm(config.llm),
       tts: createTts(config.tts, speechVoice),
       expressive,
@@ -156,12 +164,21 @@ export default defineAgent({
         sttConnOptions: { ...retry, maxRetry: 2, timeoutMs: VOICE_DEFAULTS.speechTimeoutMs },
         ttsConnOptions: { ...retry, maxRetry: 1, timeoutMs: VOICE_DEFAULTS.speechTimeoutMs },
       },
+      ...(config.stt.provider === 'livekit'
+        ? { keytermsOptions: { keyterms: vocabulary, keytermDetection: { enabled: false } } }
+        : {}),
     })
 
     await session.start({
-      agent: new voice.Agent({ instructions: PATIENT_INSTRUCTIONS }),
+      agent: new voice.Agent({
+        instructions: patientCase
+          ? buildPatientInstructions(patientCase, { expressive })
+          : PATIENT_INSTRUCTIONS,
+      }),
       room: ctx.room,
     })
+
+    if (patientCase) await session.say(patientCase.greeting)
   },
 })
 

@@ -54,7 +54,7 @@
       </dl>
     </section>
 
-    <TranscriptStream class="-mx-2 mt-6" :entries="transcript" :patient-name="firstName">
+    <TranscriptStream class="-mx-2 mt-6" :entries="transcript">
       <template #empty>
         <p class="text-sm text-muted">Nothing was said in this consultation.</p>
       </template>
@@ -79,7 +79,6 @@ import type { VitalReview } from '~engine/schemas/instrument'
 const store = useInterviewStore()
 
 const patient = computed(() => (store.phase === 'ended' ? store.patient : null))
-const firstName = computed(() => patient.value?.name.split(' ')[0] ?? '')
 const transcript = computed(() => finalTranscript(store.entries))
 const review = ref<VitalReview[] | null>(null)
 const stats = computed(() => transcriptStats(store.entries, store.durationMs))

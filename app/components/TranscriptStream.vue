@@ -11,7 +11,7 @@
       <div v-if="entries.length === 0" class="grid h-full place-items-center text-center">
         <slot name="empty" />
       </div>
-      <TranscriptLines v-else :entries="entries" :patient-name="patientName" />
+      <TranscriptLines v-else :entries="entries" />
     </div>
 
     <slot name="footer" />
@@ -21,7 +21,7 @@
 <script setup lang="ts">
 import type { TranscriptEntry } from '~engine/schemas/transcript'
 
-const props = defineProps<{ entries: TranscriptEntry[]; patientName: string }>()
+const props = defineProps<{ entries: TranscriptEntry[] }>()
 
 const PIN_THRESHOLD = 64
 

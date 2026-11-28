@@ -272,7 +272,7 @@ export default defineAgent({
                   responseTimeout: BODY_RPC_TIMEOUT_MS,
                 })
                 .catch((error: unknown) => log().warn({ error }, 'body move not delivered'))
-              return new llm.ToolResult(describeBody(move.body, move.moment), {
+              return new llm.ToolResult(describeBody(move.body, move.moment, move.notes), {
                 replyRequired: !ledger.spokeBefore(toolCallId),
               })
             },

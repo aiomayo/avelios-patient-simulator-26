@@ -109,7 +109,7 @@ function toSpeechConfig(env: SpeechEnv, host?: SpeechHost): SpeechConfig {
       voice: VOICE_DEFAULTS.mlxVoice,
       caseVoices: false,
       sampleRate: VOICE_DEFAULTS.mlxSampleRate,
-      streaming: env.MLX_TTS_STREAM ?? true,
+      streaming: env.MLX_TTS_STREAM ?? false,
       soundTags: true,
     },
   }

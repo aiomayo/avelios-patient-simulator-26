@@ -222,6 +222,7 @@ import {
   turnSegments,
   type DebugSegment,
 } from '~engine/domain/debug'
+import { describeLimbs } from '~engine/domain/limbs'
 import type { AvatarBody } from '~engine/schemas/avatar'
 import { DEBUG_IDLE_MOTIONS, type DebugStage, type DebugTurn } from '~engine/schemas/debug'
 
@@ -275,7 +276,7 @@ const sessionRows = computed(() => {
 
 const persona = computed(() => debug.state.persona)
 
-function bodyValue(body: AvatarBody, part: keyof AvatarBody) {
+function bodyValue(body: AvatarBody, part: Exclude<keyof AvatarBody, 'limbs'>) {
   return body[part].replaceAll('_', ' ')
 }
 
@@ -293,6 +294,7 @@ const bodyRows = computed(() => {
   for (const part of ['mood', 'face', 'eyes', 'gaze', 'hands'] as const) {
     rows.push({ label: part[0]!.toUpperCase() + part.slice(1), value: bodyValue(body, part) })
   }
+  rows.push({ label: 'Limbs', value: describeLimbs(body.limbs).join('; ') || 'at rest' })
   if (shot) {
     rows.push({ label: 'Camera', value: DEBUG_FRAMES[shot.frame] })
     rows.push({

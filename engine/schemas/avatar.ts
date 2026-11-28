@@ -46,7 +46,24 @@ export const AVATAR_HANDS = [
   'pray',
 ] as const
 
-export const AVATAR_FRAMES = ['bust', 'face', 'chest', 'raised', 'waist'] as const
+export const AVATAR_FRAMES = ['bust', 'face', 'chest', 'raised', 'waist', 'full'] as const
+
+export const AVATAR_LIMBS = [
+  'left_arm',
+  'right_arm',
+  'both_arms',
+  'left_leg',
+  'right_leg',
+  'both_legs',
+] as const
+
+export const LIMB_SIDES = ['left_arm', 'right_arm', 'left_leg', 'right_leg'] as const
+
+export const LIMB_DIRECTIONS = ['front', 'diagonal', 'side', 'across', 'back'] as const
+
+export const LIMB_HANDS = ['relaxed', 'open', 'fist', 'point', 'thumbs_up'] as const
+
+export const LIMB_PALMS = ['down', 'up', 'inward', 'forward'] as const
 
 export const AvatarMoodSchema = z.enum(AVATAR_MOODS)
 
@@ -64,11 +81,62 @@ export const AvatarHeadMoveSchema = z.enum(AVATAR_HEAD_MOVES)
 
 export const AvatarHandsSchema = z.enum(AVATAR_HANDS)
 
+export const AvatarLimbSchema = z.enum(AVATAR_LIMBS)
+
+export const LimbSideSchema = z.enum(LIMB_SIDES)
+
+export const LimbDirectionSchema = z.enum(LIMB_DIRECTIONS)
+
+export const LimbHandSchema = z.enum(LIMB_HANDS)
+
+export const LimbPalmSchema = z.enum(LIMB_PALMS)
+
+export const LimbPoseSchema = z.object({
+  raise: z.number().min(0).max(180),
+  direction: LimbDirectionSchema,
+  bend: z.number().min(0).max(150),
+  hand: LimbHandSchema.optional(),
+  palm: LimbPalmSchema.optional(),
+})
+
+export const LimbPosesSchema = z.object({
+  left_arm: LimbPoseSchema.optional(),
+  right_arm: LimbPoseSchema.optional(),
+  left_leg: LimbPoseSchema.optional(),
+  right_leg: LimbPoseSchema.optional(),
+})
+
+export const LimbCommandSchema = z.object({
+  limb: AvatarLimbSchema.describe(
+    'Which limb, from your own point of view. both_arms and both_legs move the pair the same way.',
+  ),
+  raise: z
+    .number()
+    .describe(
+      'Degrees the limb is lifted away from hanging straight down: 0 hangs down, 90 is level with the shoulder or hip, 180 points straight up (arms only).',
+    ),
+  direction: LimbDirectionSchema.optional().describe(
+    'Which way the limb is lifted: front (default), diagonal (between front and side), side, across (in front of you towards the other side) or back.',
+  ),
+  bend: z
+    .number()
+    .optional()
+    .describe('Degrees the elbow or knee is bent: 0 is straight (default), 90 a right angle.'),
+  hand: LimbHandSchema.optional().describe('Arms only: the shape of the hand.'),
+  palm: LimbPalmSchema.optional().describe(
+    'Arms only: which way the palm faces. inward means towards the middle of your body.',
+  ),
+})
+
+export const AvatarModelSchema = z.string().regex(/^[\w-]+(\.[\w-]+)*\.glb$/)
+
 export const AvatarSchema = z.object({
-  model: z.string().regex(/^[\w-]+(\.[\w-]+)*\.glb$/),
+  model: AvatarModelSchema,
   rig: AvatarRigSchema,
   mood: AvatarMoodSchema,
 })
+
+export const AvatarUploadSchema = AvatarSchema.pick({ model: true, rig: true })
 
 export const BodyCommandSchema = z.object({
   mood: AvatarMoodSchema.optional().describe(
@@ -87,11 +155,24 @@ export const BodyCommandSchema = z.object({
   hands: AvatarHandsSchema.optional().describe(
     'What your hands do. "show" holds up both hands with the palms towards the student. "rest" lowers them. wave is always brief.',
   ),
+  limbs: z
+    .array(LimbCommandSchema)
+    .max(6)
+    .optional()
+    .describe(
+      'Exact positions of your arms and legs in degrees, for requests like "lift both arms", "hold your arms straight out in front of you" or "lift your right leg and bend the knee". One entry per limb, or both_arms / both_legs. raise 0 with bend 0 lowers a limb back to rest. Posing an arm replaces the hands gesture on it.',
+    ),
   hold: z
     .boolean()
     .optional()
     .describe(
-      'true keeps the face, gaze and hands until you change them, for requests like "keep smiling" or "hold your hands up". false or missing does it for a few seconds and then relaxes.',
+      'true keeps the face, gaze, hands and limbs until you change them, for requests like "keep smiling", "hold your hands up" or "keep your arms there". false or missing does it for a few seconds and then relaxes.',
+    ),
+  seconds: z
+    .number()
+    .optional()
+    .describe(
+      'Only without hold: how many seconds the move lasts before you relax, from 1 to 30. Default 3. For example 10 for "hold it for ten seconds".',
     ),
 })
 
@@ -109,6 +190,7 @@ export const AvatarBodySchema = z.object({
   eyes: AvatarEyesSchema,
   gaze: AvatarGazeSchema,
   hands: AvatarHandsSchema,
+  limbs: LimbPosesSchema,
 })
 
 export const BodyMomentSchema = z.object({
@@ -116,12 +198,14 @@ export const BodyMomentSchema = z.object({
   gaze: AvatarGazeSchema.optional(),
   head: AvatarHeadMoveSchema.optional(),
   hands: AvatarHandsSchema.optional(),
+  limbs: LimbPosesSchema.optional(),
   seconds: z.number().positive().max(30),
 })
 
 export const BodyMoveSchema = z.object({
   body: AvatarBodySchema,
   moment: BodyMomentSchema.nullable(),
+  notes: z.array(z.string()).optional(),
 })
 
 export type AvatarMood = z.infer<typeof AvatarMoodSchema>
@@ -132,7 +216,16 @@ export type AvatarGaze = z.infer<typeof AvatarGazeSchema>
 export type AvatarHeadMove = z.infer<typeof AvatarHeadMoveSchema>
 export type AvatarHands = z.infer<typeof AvatarHandsSchema>
 export type AvatarFrame = z.infer<typeof AvatarFrameSchema>
+export type AvatarLimb = z.infer<typeof AvatarLimbSchema>
+export type LimbSide = z.infer<typeof LimbSideSchema>
+export type LimbDirection = z.infer<typeof LimbDirectionSchema>
+export type LimbHand = z.infer<typeof LimbHandSchema>
+export type LimbPalm = z.infer<typeof LimbPalmSchema>
+export type LimbPose = z.infer<typeof LimbPoseSchema>
+export type LimbPoses = z.infer<typeof LimbPosesSchema>
+export type LimbCommand = z.infer<typeof LimbCommandSchema>
 export type Avatar = z.infer<typeof AvatarSchema>
+export type AvatarUpload = z.infer<typeof AvatarUploadSchema>
 export type BodyCommand = z.infer<typeof BodyCommandSchema>
 export type BodyToolCall = z.infer<typeof BodyToolSchema>
 export type AvatarBody = z.infer<typeof AvatarBodySchema>

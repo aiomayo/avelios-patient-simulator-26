@@ -6,6 +6,7 @@ import type {
   AvatarHands,
   AvatarHeadMove,
   AvatarRig,
+  LimbHand,
 } from '~engine/schemas/avatar'
 import type { CaseSummary } from '~engine/schemas/case'
 
@@ -42,6 +43,12 @@ const RIG_PRESETS: Record<AvatarRig, RigPreset> = {
     baseline: { headRotateX: -0.01, eyeBlinkLeft: 0.05, eyeBlinkRight: 0.05 },
   },
 }
+
+export const STAGE_LIGHT = {
+  lightAmbientIntensity: 0.9,
+  lightDirectColor: 0xffe9d6,
+  lightDirectIntensity: 12,
+} as const
 
 export function avatarUrl(model: string): string {
   return `/avatars/${model}`
@@ -173,6 +180,7 @@ export const HEAD_GESTURES: Record<AvatarHeadMove, string> = {
 }
 
 export const SHOW_GESTURE = 'vip-show'
+export const POSE_GESTURE = 'vip-pose'
 export const WAVE_GESTURES = ['vip-wave-out', 'vip-wave-in'] as const
 
 export const HAND_GESTURES: Record<Exclude<AvatarHands, 'rest' | 'wave'>, string> = {
@@ -185,6 +193,8 @@ export const HAND_GESTURES: Record<Exclude<AvatarHands, 'rest' | 'wave'>, string
   shrug: 'shrug',
   pray: 'namaste',
 }
+
+export const ELEVATED_SHOULDER = { x: 1.75, y: 0.3, z: -1.4 }
 
 const OPEN_HAND: GestureTemplate = {
   'LeftHandThumb1.rotation': { x: 0.745, y: -0.526, z: 0.604 },
@@ -204,9 +214,59 @@ const OPEN_HAND: GestureTemplate = {
   'LeftHandPinky3.rotation': { x: 0, y: 0, z: 0 },
 }
 
+const TUCKED_THUMB: GestureTemplate = {
+  'LeftHandThumb1.rotation': { x: 0.579, y: 0.228, z: 0.363 },
+  'LeftHandThumb2.rotation': { x: -0.027, y: -0.04, z: -0.662 },
+  'LeftHandThumb3.rotation': { x: 0, y: 0.001, z: 0 },
+}
+
+const RAISED_THUMB: GestureTemplate = {
+  'LeftHandThumb1.rotation': { x: 0.208, y: -0.189, z: 0.685 },
+  'LeftHandThumb2.rotation': { x: 0.129, y: -0.285, z: -0.163 },
+  'LeftHandThumb3.rotation': { x: -0.047, y: 0.068, z: 0.401 },
+}
+
+const CURLED_FINGERS: GestureTemplate = {
+  'LeftHandIndex1.rotation': { x: 1.412, y: -0.102, z: -0.152 },
+  'LeftHandIndex2.rotation': { x: 1.903, y: -0.16, z: -0.114 },
+  'LeftHandIndex3.rotation': { x: 0.535, y: -0.017, z: -0.062 },
+  'LeftHandMiddle1.rotation': { x: 1.424, y: -0.103, z: -0.12 },
+  'LeftHandMiddle2.rotation': { x: 1.919, y: -0.162, z: -0.114 },
+  'LeftHandMiddle3.rotation': { x: 0.44, y: -0.012, z: -0.051 },
+  'LeftHandRing1.rotation': { x: 1.619, y: -0.127, z: -0.053 },
+  'LeftHandRing2.rotation': { x: 1.898, y: -0.16, z: -0.115 },
+  'LeftHandRing3.rotation': { x: 0.262, y: -0.004, z: -0.031 },
+  'LeftHandPinky1.rotation': { x: 1.661, y: -0.131, z: -0.016 },
+  'LeftHandPinky2.rotation': { x: 1.715, y: -0.067, z: -0.13 },
+  'LeftHandPinky3.rotation': { x: 0.627, y: -0.023, z: -0.071 },
+}
+
+const POINTING_FINGERS: GestureTemplate = {
+  'LeftHandIndex1.rotation': { x: 0, y: -0.105, z: 0.225 },
+  'LeftHandIndex2.rotation': { x: 0.256, y: -0.103, z: -0.213 },
+  'LeftHandIndex3.rotation': { x: 0, y: 0, z: 0 },
+  'LeftHandMiddle1.rotation': { x: 1.453, y: 0.07, z: 0.021 },
+  'LeftHandMiddle2.rotation': { x: 1.599, y: 0.062, z: 0.07 },
+  'LeftHandMiddle3.rotation': { x: 0, y: 0, z: 0 },
+  'LeftHandRing1.rotation': { x: 1.528, y: -0.073, z: 0.052 },
+  'LeftHandRing2.rotation': { x: 1.386, y: 0.044, z: 0.053 },
+  'LeftHandRing3.rotation': { x: 0, y: 0, z: 0 },
+  'LeftHandPinky1.rotation': { x: 1.65, y: -0.204, z: 0.031 },
+  'LeftHandPinky2.rotation': { x: 1.302, y: 0.071, z: 0.085 },
+  'LeftHandPinky3.rotation': { x: 0, y: 0, z: 0 },
+}
+
+export const HAND_SHAPES: Record<LimbHand, GestureTemplate> = {
+  relaxed: {},
+  open: OPEN_HAND,
+  fist: { ...CURLED_FINGERS, ...TUCKED_THUMB },
+  point: { ...POINTING_FINGERS, ...TUCKED_THUMB },
+  thumbs_up: { ...CURLED_FINGERS, ...RAISED_THUMB },
+}
+
 function raisedHand(foreArm: { y: number }, hand: { z: number }): GestureTemplate {
   return {
-    'LeftShoulder.rotation': { x: 1.75, y: 0.3, z: -1.4 },
+    'LeftShoulder.rotation': ELEVATED_SHOULDER,
     'LeftArm.rotation': { x: 1.6, y: -0.5, z: 1.1 },
     'LeftForeArm.rotation': { x: -0.815, y: foreArm.y, z: 1.575 },
     'LeftHand.rotation': { x: -0.529, y: -0.2, z: hand.z },
@@ -220,13 +280,17 @@ function negate(value: Rotation): Rotation {
   return [-max, -min, ...rest]
 }
 
-export function withBothHands(template: GestureTemplate): GestureTemplate {
-  const both: GestureTemplate = { ...template }
+export function mirrored(template: GestureTemplate): GestureTemplate {
+  const right: GestureTemplate = {}
   for (const [key, rotation] of Object.entries(template)) {
     if (!key.startsWith('Left')) continue
-    both[`Right${key.slice(4)}`] = { x: rotation.x, y: negate(rotation.y), z: negate(rotation.z) }
+    right[`Right${key.slice(4)}`] = { x: rotation.x, y: negate(rotation.y), z: negate(rotation.z) }
   }
-  return both
+  return right
+}
+
+export function withBothHands(template: GestureTemplate): GestureTemplate {
+  return { ...template, ...mirrored(template) }
 }
 
 export const BODY_GESTURES: Record<string, GestureTemplate> = {

@@ -32,6 +32,16 @@ const CHEST_PAIN_SCRIPT: ScriptLine[] = [
   },
   { speaker: 'student', text: 'Does the pain go anywhere else?' },
   { speaker: 'patient', text: 'Into my left arm, and up into my jaw.' },
+  { speaker: 'student', text: 'Could you hold both arms straight out in front of you, palms up?' },
+  {
+    speaker: 'patient',
+    text: 'Like this?',
+    move: {
+      limbs: [{ limb: 'both_arms', raise: 90, direction: 'front', palm: 'up' }],
+      seconds: 6,
+      reason: 'The student asked him to hold his arms out',
+    },
+  },
   { speaker: 'student', text: 'Have you felt sick or sweaty with it?' },
   {
     speaker: 'patient',
@@ -67,6 +77,16 @@ const GENERIC_SCRIPT: ScriptLine[] = [
     speaker: 'patient',
     text: "It's been building for a while now.",
     move: { head: 'shake', reason: 'Unsure how long it has been going on' },
+  },
+  { speaker: 'student', text: 'Could you lift your left leg and bend the knee for me?' },
+  {
+    speaker: 'patient',
+    text: 'Sure, like this.',
+    move: {
+      limbs: [{ limb: 'left_leg', raise: 60, bend: 70 }],
+      seconds: 5,
+      reason: 'The student asked him to lift his leg',
+    },
   },
 ]
 

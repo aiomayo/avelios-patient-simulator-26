@@ -13,7 +13,6 @@ import {
 
 const ENV_FILE = '.env'
 const ENV_TEMPLATE = '.env.example'
-const AVATAR_SCRIPT = 'scripts/fetch-avatars.mjs'
 
 function fail(message: string): never {
   console.error(message)
@@ -60,7 +59,7 @@ function loadConfig(): VoiceConfig {
 }
 
 function fetchAvatars() {
-  const { status } = spawnSync(process.execPath, [AVATAR_SCRIPT], { stdio: 'inherit' })
+  const { status } = spawnSync('pnpm', ['avatars'], { stdio: 'inherit' })
   if (status !== 0) fail('Could not fetch the avatar models.')
 }
 

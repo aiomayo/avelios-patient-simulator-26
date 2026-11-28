@@ -128,6 +128,7 @@ describe('moveBody', () => {
       eyes: 'open',
       gaze: 'student',
       hands: 'rest',
+      limbs: {},
     })
   })
 
@@ -180,7 +181,102 @@ describe('moveBody', () => {
     expect(moveBody(held, {})).toEqual({ body: held, moment: null })
   })
 
+  const forward = { raise: 90, direction: 'front', bend: 0 } as const
+
+  it('holds both arms out in one command', () => {
+    const move = moveBody(start, {
+      limbs: [{ limb: 'both_arms', raise: 90, palm: 'down' }],
+      hold: true,
+    })
+    expect(move).toEqual({
+      body: {
+        ...start,
+        limbs: { left_arm: { ...forward, palm: 'down' }, right_arm: { ...forward, palm: 'down' } },
+      },
+      moment: null,
+    })
+  })
+
+  it('poses limbs briefly for as many seconds as asked', () => {
+    const move = moveBody(start, { limbs: [{ limb: 'right_leg', raise: 90 }], seconds: 10 })
+    expect(move.body.limbs).toEqual({})
+    expect(move.moment).toEqual({ limbs: { right_leg: forward }, seconds: 10 })
+  })
+
+  it('keeps the brief seconds between one and thirty', () => {
+    expect(moveBody(start, { head: 'nod', seconds: 90 }).moment?.seconds).toBe(30)
+    expect(moveBody(start, { head: 'nod', seconds: 0 }).moment?.seconds).toBe(1)
+    expect(moveBody(start, { head: 'nod', seconds: Number.NaN }).moment?.seconds).toBe(
+      BODY_MOMENT_SECONDS,
+    )
+  })
+
+  it('changes one held limb and lowers another without touching the rest', () => {
+    const held = moveBody(start, {
+      limbs: [
+        { limb: 'both_arms', raise: 90 },
+        { limb: 'left_leg', raise: 90 },
+      ],
+      hold: true,
+    }).body
+    const next = moveBody(held, {
+      limbs: [
+        { limb: 'right_arm', raise: 180, direction: 'side' },
+        { limb: 'left_leg', raise: 0 },
+      ],
+      hold: true,
+    }).body
+    expect(next.limbs).toEqual({
+      left_arm: forward,
+      right_arm: { raise: 180, direction: 'side', bend: 0 },
+    })
+  })
+
+  it('puts the other leg down before lifting one', () => {
+    const held = moveBody(start, { limbs: [{ limb: 'left_leg', raise: 45 }], hold: true }).body
+    const move = moveBody(held, { limbs: [{ limb: 'right_leg', raise: 45 }], hold: true })
+    expect(move.body.limbs).toEqual({ right_leg: { ...forward, raise: 45 } })
+    expect(move.notes).toEqual(['You put your left leg down to stand on it.'])
+  })
+
+  it('reports limits and refusals as notes', () => {
+    const move = moveBody(start, { limbs: [{ limb: 'both_legs', raise: 30 }], hold: true })
+    expect(move.body.limbs).toEqual({ left_leg: { ...forward, raise: 30 } })
+    expect(move.notes).toHaveLength(1)
+  })
+
+  it('lets an arm pose take over from a held hand gesture', () => {
+    const held = moveBody(start, { hands: 'show', hold: true }).body
+    expect(moveBody(held, { limbs: [{ limb: 'left_arm', raise: 90 }], hold: true }).body).toEqual({
+      ...start,
+      limbs: { left_arm: forward },
+    })
+    const legs = moveBody(held, { limbs: [{ limb: 'left_leg', raise: 30 }], hold: true }).body
+    expect(legs.hands).toBe('show')
+  })
+
+  it('lowers posed arms when the hands rest', () => {
+    const held = moveBody(start, {
+      limbs: [
+        { limb: 'both_arms', raise: 90 },
+        { limb: 'right_leg', raise: 20 },
+      ],
+      hold: true,
+    }).body
+    expect(moveBody(held, { hands: 'rest' }).body.limbs).toEqual({
+      right_leg: { ...forward, raise: 20 },
+    })
+  })
+
   it('produces moves the frontend schema accepts', () => {
+    const limbs = [
+      { limb: 'both_arms', raise: 250, direction: 'back', bend: 400, palm: 'up', hand: 'fist' },
+      { limb: 'both_legs', raise: 45, bend: 30 },
+    ] as const
+    for (const hold of [true, false]) {
+      const move = moveBody(start, { limbs: [...limbs], hold, seconds: 12 })
+      expect(BodyMoveSchema.safeParse(move).success).toBe(true)
+    }
     for (const face of AVATAR_FACES) {
       for (const hands of AVATAR_HANDS) {
         for (const hold of [true, false]) {
@@ -218,6 +314,20 @@ describe('describeBody', () => {
     )
   })
 
+  it('describes held and brief limbs and passes on the notes', () => {
+    const held = moveBody(initialBody('neutral'), {
+      limbs: [{ limb: 'both_arms', raise: 90, palm: 'down' }],
+      hold: true,
+    })
+    const text = describeBody(held.body, held.moment)
+    expect(text).toContain('both arms raised 90° to the front, palms down')
+    expect(text).not.toContain('hands resting')
+    const brief = moveBody(held.body, { limbs: [{ limb: 'both_legs', raise: 45 }], seconds: 8 })
+    expect(describeBody(brief.body, brief.moment, brief.notes)).toContain(
+      'For about 8 seconds you hold your left leg lifted 45° to the front, then you go back to that. You cannot lift both legs',
+    )
+  })
+
   it('describes held hands and gaze', () => {
     const move = moveBody(initialBody('fear'), { gaze: 'up', hands: 'show', hold: true })
     const text = describeBody(move.body, move.moment)
@@ -242,6 +352,15 @@ describe('chooseFrame', () => {
 
   it('lets hands win over a close-up of the face', () => {
     expect(chooseFrame({ hands: 'thumbs_up', face: 'wink', eyes: 'closed' })).toBe('chest')
+  })
+
+  it('shows the whole body for a posed leg and the arms for posed arms', () => {
+    const leg = { left_leg: { raise: 30, direction: 'front', bend: 0 } } as const
+    const arm = { right_arm: { raise: 30, direction: 'side', bend: 0 } } as const
+    expect(chooseFrame({ ...still, hands: 'point', limbs: leg })).toBe('full')
+    expect(chooseFrame({ ...still, eyes: 'closed', limbs: arm })).toBe('raised')
+    expect(chooseFrame({ ...still, hands: 'shrug', limbs: arm })).toBe('waist')
+    expect(chooseFrame({ ...still, limbs: {} })).toBe('bust')
   })
 
   it('moves in for closed eyes and small facial gestures', () => {

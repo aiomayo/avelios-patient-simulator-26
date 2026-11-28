@@ -3,8 +3,9 @@ import workletUrl from '@met4citizen/headaudio/dist/headworklet.min.mjs?url'
 import type { HeadAudio } from '@met4citizen/headaudio/dist/headaudio.min.mjs'
 import type { TalkingHead, TalkingHeadAvatar } from '@met4citizen/talkinghead'
 import type { Ref } from 'vue'
-import { FRAME_HANDS, FRAME_PART_BONES } from '~engine/config/avatar'
+import { FRAME_HANDS, FRAME_PART_BONES, type FramePart } from '~engine/config/avatar'
 import { chooseFrame, type AvatarAttention, type AvatarCue } from '~engine/domain/avatar'
+import { limbParts } from '~engine/domain/limbs'
 import {
   NO_INSETS,
   frameTarget,
@@ -22,6 +23,7 @@ import type {
   AvatarGaze,
   AvatarHands,
   AvatarMood,
+  LimbPoses,
 } from '~engine/schemas/avatar'
 import type { DebugIdleMotion } from '~engine/schemas/debug'
 
@@ -52,6 +54,8 @@ const MOUTH_ATTACK = 0.5
 const MOUTH_RELEASE = 0.2
 const MOUTH_SHUT = 0.005
 const BODY_GESTURE_MS = 600
+const LIMB_POSE_MS = 1000
+const AT_REST = JSON.stringify(['rest', {}])
 const WAVE_SWING_MS = 320
 const HEAD_MOVE_MS = 2200
 const FRAMED_BONES = [
@@ -76,7 +80,7 @@ export interface TalkingHeadSource {
   insets?: () => FrameInsets
 }
 
-type BodyTimer = 'face' | 'gaze' | 'head' | 'hands' | 'wave'
+type BodyTimer = 'face' | 'gaze' | 'head' | 'hands' | 'limbs' | 'wave'
 
 interface FramedBone {
   matrixWorld: { elements: ArrayLike<number> }
@@ -102,6 +106,8 @@ export function useTalkingHead(host: Ref<HTMLElement | null>, source: TalkingHea
   let briefGaze: AvatarGaze | null = null
   let focusFace: AvatarFace | null = null
   let briefHands: AvatarHands | null = null
+  let briefLimbs: LimbPoses | null = null
+  let posed: FramePart[] = []
   let frame: AvatarFrame = 'bust'
   let shot: FrameShot | null = null
   let glide: CameraGlide | null = null
@@ -109,7 +115,7 @@ export function useTalkingHead(host: Ref<HTMLElement | null>, source: TalkingHea
   let rig = new Map<string, FramedBone>()
   let resizing: ResizeObserver | null = null
   let movingHead = false
-  let heldHands: AvatarHands = 'rest'
+  let heldStance = AT_REST
   let seenMoment = 0
   let waving: number | null = null
   const timers = new Map<BodyTimer, number>()
@@ -147,7 +153,7 @@ export function useTalkingHead(host: Ref<HTMLElement | null>, source: TalkingHea
   function track(dt: number) {
     if (!head || status.value !== 'ready' || rig.size === 0) return
     const view = { fov: head.camera.fov, aspect: head.camera.aspect, insets }
-    const target = frameTarget(frame, bones(), view)
+    const target = frameTarget(frame, bones(), view, posed)
     if (!target) return
     if (!sameShot(shot, target.shot)) {
       shot = target.shot
@@ -186,13 +192,16 @@ export function useTalkingHead(host: Ref<HTMLElement | null>, source: TalkingHea
     return briefGaze ?? source.body().gaze
   }
 
+  function stance(): { hands: AvatarHands; limbs: LimbPoses } {
+    const body = source.body()
+    return { hands: briefHands ?? body.hands, limbs: { ...body.limbs, ...briefLimbs } }
+  }
+
   function reframe() {
     const body = source.body()
-    frame = chooseFrame({
-      hands: briefHands ?? body.hands,
-      face: focusFace ?? body.face,
-      eyes: body.eyes,
-    })
+    const { hands, limbs } = stance()
+    posed = limbParts(limbs)
+    frame = chooseFrame({ hands, face: focusFace ?? body.face, eyes: body.eyes, limbs })
   }
 
   function measure() {
@@ -263,30 +272,67 @@ export function useTalkingHead(host: Ref<HTMLElement | null>, source: TalkingHea
     })
   }
 
-  function gesture(hands: AvatarHands, seconds = 0) {
+  function pose(hands: AvatarHands, limbs: LimbPoses) {
+    if (!head) return
+    const armature = head.armature
+    const straight = head.poseTemplates.straight
+    const preset =
+      hands === 'rest'
+        ? {}
+        : head.gestureTemplates[HAND_GESTURES[hands === 'wave' ? 'raise' : hands]]
+    head.gestureTemplates[POSE_GESTURE] = {
+      ...withoutPosedArms(preset ?? {}, limbs),
+      ...limbTemplate(limbs, (name) => armature?.getObjectByName(name), straight?.props ?? {}),
+    }
+    head.stopGesture(LIMB_POSE_MS)
+    head.playGesture(POSE_GESTURE, 0, false, LIMB_POSE_MS)
+    if (straight && (limbs.left_leg || limbs.right_leg))
+      head.setPoseFromTemplate(straight, LIMB_POSE_MS)
+  }
+
+  function play() {
     if (!head) return
     stopWaving()
-    cancel('hands')
-    briefHands = seconds > 0 && hands !== 'rest' ? hands : null
-    if (hands === 'rest') head.stopGesture(BODY_GESTURE_MS)
+    const { hands, limbs } = stance()
+    if (limbParts(limbs).length > 0) pose(hands, limbs)
+    else if (hands === 'rest') head.stopGesture(BODY_GESTURE_MS)
     else if (hands === 'wave' && !still) wave()
     else
       head.playGesture(HAND_GESTURES[hands === 'wave' ? 'raise' : hands], 0, false, BODY_GESTURE_MS)
-    if (briefHands) later('hands', seconds * 1000, () => gesture(source.body().hands))
     reframe()
   }
 
   function hold(body: AvatarBody) {
     if (!head || status.value !== 'ready') return
     settle()
-    if (body.hands === heldHands) return
-    heldHands = body.hands
-    gesture(body.hands)
+    const held = JSON.stringify([body.hands, body.limbs])
+    if (held === heldStance) return
+    heldStance = held
+    cancel('hands')
+    cancel('limbs')
+    briefHands = null
+    briefLimbs = null
+    play()
   }
 
   function act(moment: PatientMoment) {
     if (!head) return
     const ms = moment.seconds * 1000
+    if (moment.hands) {
+      briefHands = moment.hands
+      later('hands', ms, () => {
+        briefHands = null
+        play()
+      })
+    }
+    if (moment.limbs) {
+      briefLimbs = moment.limbs
+      later('limbs', ms, () => {
+        briefLimbs = null
+        play()
+      })
+    }
+    if (moment.hands || moment.limbs) play()
     if (moment.face) {
       focusFace = moment.face
       if (FACE_MORPHS[moment.face]) briefFace = moment.face
@@ -313,7 +359,6 @@ export function useTalkingHead(host: Ref<HTMLElement | null>, source: TalkingHea
       })
     }
     settle()
-    if (moment.hands) gesture(moment.hands, moment.seconds)
   }
 
   function perform(moments: PatientMoment[]) {
@@ -328,7 +373,7 @@ export function useTalkingHead(host: Ref<HTMLElement | null>, source: TalkingHea
   function address() {
     if (!head || still) return
     if (gaze() === 'student') head.lookAtCamera(TURN_MS)
-    if (heldHands !== 'rest' || briefHands) return
+    if (stance().hands !== 'rest' || posed.length > 0) return
     head.speakWithHands()
     source.onIdle?.('talking_hands')
   }

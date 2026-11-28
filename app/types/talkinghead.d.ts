@@ -67,12 +67,19 @@ declare module '@met4citizen/talkinghead' {
     needsUpdate: boolean
   }
 
+  export interface TalkingHeadPoseTemplate {
+    standing?: boolean
+    props: Record<string, { x: number | number[]; y: number | number[]; z: number | number[] }>
+  }
+
   export class TalkingHead {
     constructor(node: HTMLElement, opt?: TalkingHeadOptions)
     opt: TalkingHeadOptions
     audioCtx: AudioContext
     mtAvatar: Record<string, TalkingHeadMorph | undefined>
     gestureTemplates: Record<string, Record<string, unknown>>
+    poseTemplates: Record<string, TalkingHeadPoseTemplate | undefined>
+    setPoseFromTemplate(template: TalkingHeadPoseTemplate | null, ms?: number): void
     animEmojis: Record<string, unknown>
     gesture: Record<string, unknown> | null
     isSpeaking: boolean

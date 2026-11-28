@@ -1,5 +1,12 @@
 <template>
   <div class="mx-auto max-w-5xl px-5 pt-32 pb-16 sm:px-8 sm:pt-40">
+    <NuxtLink
+      to="/personas"
+      class="button-ink focus-ring fixed top-5 right-5 z-30 h-10 px-4 sm:right-8"
+    >
+      <UIcon name="i-lucide-clipboard-list" class="size-4" />
+      Patient files
+    </NuxtLink>
     <h1 class="text-4xl leading-[1.05] font-semibold tracking-tight text-balance sm:text-5xl">
       Choose a patient
     </h1>
@@ -25,11 +32,6 @@
         Try again
       </button>
     </div>
-
-    <NuxtLink to="/personas" class="button-ink focus-ring mt-10 h-10 px-4">
-      <UIcon name="i-lucide-clipboard-list" class="size-4" />
-      Patient files
-    </NuxtLink>
   </div>
 </template>
 

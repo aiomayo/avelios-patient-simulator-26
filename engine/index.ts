@@ -1,3 +1,6 @@
 export * from './schemas/range'
+export * from './schemas/voice'
 export * from './config/defaults'
+export * from './config/voice'
 export * from './domain/clamp'
+export * from './domain/voice'

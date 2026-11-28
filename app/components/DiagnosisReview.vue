@@ -40,10 +40,7 @@
             <circle class="ring-scan" cx="60" cy="60" r="52" pathLength="100" />
           </svg>
           <div class="grid gap-3">
-            <h2 id="diagnosis-review-title" class="label flex items-center gap-2">
-              Reviewing your diagnosis
-              <span class="thinking" aria-hidden="true"><i /><i /><i /></span>
-            </h2>
+            <h2 id="diagnosis-review-title" class="label">Reviewing your diagnosis</h2>
             <span class="bone h-6 w-3/5" style="--i: 0" />
             <span class="bone h-6 w-2/5" style="--i: 1" />
             <span class="bone mt-1 h-3.5 w-4/5" style="--i: 2" />
@@ -378,27 +375,6 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
   animation-delay: calc(var(--i, 0) * 70ms);
 }
 
-.thinking {
-  display: inline-flex;
-  gap: 3px;
-}
-
-.thinking i {
-  width: 4px;
-  height: 4px;
-  border-radius: 9999px;
-  background: var(--patient);
-  animation: thinking 1.2s ease-in-out infinite;
-}
-
-.thinking i:nth-child(2) {
-  animation-delay: 0.15s;
-}
-
-.thinking i:nth-child(3) {
-  animation-delay: 0.3s;
-}
-
 .rise {
   animation: rise 0.6s var(--ease-glide) both;
   animation-delay: calc(var(--i, 0) * 90ms);
@@ -445,20 +421,6 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
   }
 }
 
-@keyframes thinking {
-  0%,
-  80%,
-  100% {
-    opacity: 0.25;
-    transform: translateY(0);
-  }
-
-  40% {
-    opacity: 1;
-    transform: translateY(-2px);
-  }
-}
-
 @keyframes rise {
   from {
     opacity: 0;
@@ -469,7 +431,6 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
 @media (prefers-reduced-motion: reduce) {
   .ring-scan,
   .bone,
-  .thinking i,
   .rise {
     animation: none;
   }

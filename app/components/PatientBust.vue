@@ -15,7 +15,7 @@ const { ready } = usePortrait(canvas, () => props.avatar, PORTRAIT_FRAMINGS.bust
 
 <style scoped>
 .bust {
-  aspect-ratio: 4 / 5;
+  aspect-ratio: 1;
 }
 
 canvas {

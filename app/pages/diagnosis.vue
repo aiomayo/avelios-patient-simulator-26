@@ -160,10 +160,10 @@ useHead({ title: 'Diagnosis' })
 
 @media (min-width: 64rem) {
   .diagnosis {
-    --bust-w: min(min(78dvh, 52rem) * 0.8, (100vw - 48rem) / 0.92);
-    --bust-tuck: calc(var(--bust-w) * 0.08);
+    --bust-w: min(78dvh, 52rem, 100vw - 50rem);
     display: flex;
     justify-content: center;
+    gap: 1rem;
     padding-top: 4rem;
   }
 
@@ -173,15 +173,14 @@ useHead({ title: 'Diagnosis' })
     flex-direction: column;
     justify-content: flex-end;
     align-self: stretch;
-    width: calc(var(--bust-w) - var(--bust-tuck));
+    width: var(--bust-w);
     margin-bottom: -1rem;
   }
 
   .bust {
     position: sticky;
     bottom: 0;
-    width: var(--bust-w);
-    margin-right: calc(var(--bust-tuck) * -1);
+    width: 100%;
     pointer-events: none;
   }
 

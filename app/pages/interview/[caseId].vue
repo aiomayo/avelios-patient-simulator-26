@@ -43,7 +43,7 @@
       :patient-level="driver.patientLevel"
       :student-level="driver.studentLevel"
     />
-    <TranscriptStream :entries="store.entries" :patient-name="firstName">
+    <TranscriptStream :entries="store.entries">
       <template #empty>
         <div class="max-w-sm">
           <p class="text-sm leading-relaxed text-muted">{{ emptyBody }}</p>

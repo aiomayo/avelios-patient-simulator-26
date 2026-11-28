@@ -9,15 +9,6 @@
         startsTurn(index) ? 'mt-5 first:mt-0' : 'mt-1',
       ]"
     >
-      <p v-if="startsTurn(index)" class="mb-1.5 flex items-baseline gap-2 px-1 text-xs">
-        <span
-          class="font-semibold"
-          :class="entry.speaker === 'patient' ? 'text-patient' : 'text-student'"
-        >
-          {{ entry.speaker === 'patient' ? patientName : 'You' }}
-        </span>
-        <span class="numeric text-muted">{{ formatClock(entry.at) }}</span>
-      </p>
       <p
         class="rounded-3xl px-4 py-2.5 text-[0.9375rem] leading-relaxed transition-opacity duration-200"
         :class="[
@@ -36,7 +27,7 @@
 <script setup lang="ts">
 import type { TranscriptEntry } from '~engine/schemas/transcript'
 
-const props = defineProps<{ entries: TranscriptEntry[]; patientName: string }>()
+const props = defineProps<{ entries: TranscriptEntry[] }>()
 
 function startsTurn(index: number): boolean {
   return index === 0 || props.entries[index - 1]?.speaker !== props.entries[index]?.speaker

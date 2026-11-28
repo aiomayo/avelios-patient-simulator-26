@@ -49,6 +49,9 @@ export type CameraMotion = 'rest' | 'catch_up' | 'glide'
 
 export interface CameraGlide {
   pose: Vec3
+  velocity: Vec3
+  aim: Vec3
+  shot: FrameShot
   motion: CameraMotion
   calmMs: number
 }
@@ -205,12 +208,14 @@ export function sameShot(a: FrameShot | null, b: FrameShot): boolean {
   )
 }
 
-function near(a: Vec3, b: Vec3, scale: number) {
-  const shift = FRAME_MOTION.settleShift * b.z * scale
+const STILL: Vec3 = { x: 0, y: 0, z: 0 }
+
+function within(a: Vec3, b: Vec3, view: FrameView, shift: number, zoom: number) {
+  const height = 2 * Math.tan((view.fov * Math.PI) / 360) * b.z
   return (
-    Math.abs(a.z - b.z) <= FRAME_MOTION.settleDistance * b.z * scale &&
-    Math.abs(a.x - b.x) <= shift &&
-    Math.abs(a.y - b.y) <= shift
+    Math.abs(a.z - b.z) <= zoom * b.z &&
+    Math.abs(a.x - b.x) <= shift * height * view.aspect &&
+    Math.abs(a.y - b.y) <= shift * height
   )
 }
 
@@ -222,7 +227,20 @@ function approach(from: Vec3, to: Vec3, share: number): Vec3 {
   }
 }
 
-const SETTLED = 0.1
+function spring(from: Vec3, velocity: Vec3, to: Vec3, ms: number, dt: number): [Vec3, Vec3] {
+  const omega = 2 / ms
+  const x = omega * dt
+  const decay = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x)
+  const pose = { ...STILL }
+  const speed = { ...STILL }
+  for (const key of ['x', 'y', 'z'] as const) {
+    const change = from[key] - to[key]
+    const push = (velocity[key] + omega * change) * dt
+    pose[key] = to[key] + (change + push) * decay
+    speed[key] = (velocity[key] - omega * push) * decay
+  }
+  return [pose, speed]
+}
 
 export function stepCamera(
   glide: CameraGlide | null,
@@ -231,18 +249,38 @@ export function stepCamera(
   dt: number,
   instant = false,
 ): CameraGlide {
-  if (!glide) return { pose: target.pose, motion: 'rest', calmMs: 0 }
-  const urgent = !keepsInView(glide.pose, target.points, view, target.pad / 2)
-  const wider = target.pose.z > glide.pose.z * (1 + FRAME_MOTION.settleDistance)
-  const calmMs = urgent || wider ? 0 : glide.calmMs + dt
+  if (!glide) {
+    return {
+      pose: target.pose,
+      velocity: STILL,
+      aim: target.pose,
+      shot: target.shot,
+      motion: 'rest',
+      calmMs: 0,
+    }
+  }
+  const elapsed = Math.max(0, dt)
+  const urgent = !keepsInView(glide.pose, target.points, view, target.pad * FRAME_MOTION.edge)
+  const reshot = !sameShot(glide.shot, target.shot)
+  const aim =
+    urgent || instant
+      ? target.pose
+      : approach(glide.aim, target.pose, 1 - Math.exp(-elapsed / FRAME_MOTION.aimMs))
+  const calmMs = urgent || reshot ? 0 : glide.calmMs + elapsed
+  const kept = { aim, shot: target.shot, calmMs }
   let motion: CameraMotion = glide.motion
   if (urgent) motion = 'catch_up'
-  else if (motion === 'rest' && calmMs >= FRAME_MOTION.holdMs && !near(glide.pose, target.pose, 1))
+  else if (
+    motion === 'rest' &&
+    calmMs >= FRAME_MOTION.holdMs &&
+    !within(glide.pose, aim, view, FRAME_MOTION.driftShift, FRAME_MOTION.driftZoom)
+  )
     motion = 'glide'
-  if (motion === 'rest') return { ...glide, calmMs }
+  if (motion === 'rest') return { ...kept, pose: glide.pose, velocity: STILL, motion }
+  if (instant) return { ...kept, pose: aim, velocity: STILL, motion: 'rest' }
   const ms = motion === 'catch_up' ? FRAME_MOTION.catchUpMs : FRAME_MOTION.glideMs
-  const share = instant ? 1 : 1 - Math.exp(-Math.max(0, dt) / ms)
-  const pose = approach(glide.pose, target.pose, share)
-  if (near(pose, target.pose, SETTLED)) return { pose: target.pose, motion: 'rest', calmMs }
-  return { pose, motion, calmMs }
+  const [pose, velocity] = spring(glide.pose, glide.velocity, aim, ms, elapsed)
+  if (within(pose, aim, view, FRAME_MOTION.settleShift, FRAME_MOTION.settleZoom))
+    return { ...kept, pose, velocity: STILL, motion: 'rest' }
+  return { ...kept, pose, velocity, motion }
 }

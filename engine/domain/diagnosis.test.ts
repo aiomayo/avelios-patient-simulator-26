@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { PATIENT_CASES } from '~engine/config/cases'
 import { DIAGNOSIS_LIMITS } from '~engine/config/diagnosis'
-import { getCase } from '~engine/domain/case'
 import {
   buildDiagnosisPrompt,
   buildDiagnosisReport,
@@ -16,7 +16,7 @@ import {
 } from '~engine/schemas/diagnosis'
 import type { TranscriptEntry } from '~engine/schemas/transcript'
 
-const chestPain = getCase('chest-pain')!
+const chestPain = PATIENT_CASES.find((patientCase) => patientCase.id === 'chest-pain')!
 
 const answer: DiagnosisAnswer = {
   diagnosis: 'STEMI',

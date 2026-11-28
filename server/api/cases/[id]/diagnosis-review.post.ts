@@ -1,6 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod'
-import { getCase } from '~engine/domain/case'
 import { resolveDebriefConfig } from '~engine/domain/debrief'
 import {
   buildDiagnosisPrompt,
@@ -10,10 +9,7 @@ import {
 import { DiagnosisEvaluationSchema, DiagnosisReviewRequestSchema } from '~engine/schemas/diagnosis'
 
 export default defineEventHandler(async (event): Promise<DiagnosisReport> => {
-  const patientCase = getCase(getRouterParam(event, 'id'))
-  if (!patientCase) {
-    throw createError({ statusCode: 404, statusMessage: 'Unknown case' })
-  }
+  const patientCase = requirePersona(event)
 
   const { answer, transcript, measured } = await readValidatedBody(
     event,

@@ -1,26 +1,24 @@
 export const VOICE_DEFAULTS = {
-  llmProvider: 'ollama',
+  llmProvider: 'anthropic',
+  anthropicModel: 'claude-haiku-5-5',
+  anthropicReplyTokens: 400,
+  anthropicEffort: 'low',
   ollamaUrl: 'http://localhost:11434',
   ollamaModel: 'vip-patient',
   ollamaBaseModel: 'llama3.2:1b',
   ollamaContextTokens: 4096,
   ollamaKeepAlive: '30m',
   maxReplyTokens: 150,
-  anthropicModel: 'claude-haiku-5-5',
-  anthropicReplyTokens: 400,
-  anthropicEffort: 'low',
-  speachesUrl: 'http://localhost:8000',
-  sttModel: 'Systran/faster-whisper-base.en',
-  sttProvider: 'speaches',
-  hostedSttModel: 'deepgram/nova-3-medical',
-  ttsVoice: 'af_heart',
-  fastVoices: {
-    female: { model: 'speaches-ai/piper-en_US-hfc_female-medium', voice: 'hfc_female' },
-    male: { model: 'speaches-ai/piper-en_US-hfc_male-medium', voice: 'hfc_male' },
-  },
-  ttsProvider: 'speaches',
-  expressiveTtsModel: 'xai/tts-1',
-  expressiveVoices: { female: 'eve', male: 'leo' },
+  speechProvider: 'mlx',
+  mlxUrl: 'http://localhost:8001',
+  mlxTtsModel: 'mlx-community/chatterbox-turbo-4bit',
+  mlxVoice: 'default',
+  mlxSampleRate: 24000,
+  mlxTtsStreamingIntervalSeconds: 0.5,
+  mlxSttModel: 'mlx-community/nemotron-3.5-asr-streaming-0.6b-8bit',
+  mlxStreamingSttPattern: /streaming|realtime/i,
+  mlxSttTurnDetection: { threshold: 0.5, prefixPaddingMs: 300, silenceDurationMs: 400 },
+  mlxLoadTimeoutMs: 300000,
   language: 'en',
   turnDetector: 'v1',
   speechTimeoutMs: 15000,
@@ -65,20 +63,28 @@ export const COMMON_VOCABULARY = [
 
 export const MAX_VOCABULARY_TERMS = 40
 
-export const SPOKEN_ONLY_RULE =
-  'Everything you write is read aloud by a voice, so write only the words you say. ' +
-  'Never describe actions, sounds or breathing, and never use asterisks, brackets or parentheses. ' +
-  'Show pain, breathlessness or hesitation through how you speak: short broken phrases and pauses written as "...".'
+export const SOUND_TAGS = [
+  'cough',
+  'sigh',
+  'sniff',
+  'groan',
+  'gasp',
+  'clear throat',
+  'chuckle',
+  'laugh',
+] as const
 
-export const EXPRESSIVE_RULE =
-  'Your voice can make real sounds through the sound markers you are given. ' +
-  'Never describe an action, a sound or your breathing in words, and never use asterisks, brackets or parentheses. ' +
-  'When a breath, a sigh or a cough would really be heard, use a sound marker at that point instead. ' +
-  'If you are asked to breathe in and out, do it with the breathing markers and say very little.'
+export const SOUND_TAG_RULE =
+  'Everything you write is read aloud by a voice, so write only the words you say. ' +
+  'Your voice can also make real sounds. ' +
+  `Write one of these tags exactly as shown where the sound would really be heard: ${SOUND_TAGS.map((tag) => `[${tag}]`).join(', ')}. ` +
+  'Use at most one tag in a reply, and only when it fits how you feel. ' +
+  'Never describe an action, a sound or your breathing in words, and never use asterisks, parentheses or any other brackets. ' +
+  'Show pain, breathlessness or hesitation through how you speak: short broken phrases and pauses written as "...".'
 
 export const PATIENT_INSTRUCTIONS =
   'You are a patient in a medical interview with a student doctor. ' +
   'Answer in English, in one or two short spoken sentences, as a real patient would. ' +
   'Only describe your own symptoms and history. ' +
-  `${SPOKEN_ONLY_RULE} ` +
+  `${SOUND_TAG_RULE} ` +
   'Never give diagnoses or medical advice, and never mention that you are an AI.'

@@ -9,8 +9,8 @@ It runs as two processes. Nuxt serves the frontend and the API, and a LiveKit Ag
 - Node.js 24 (`nvm use` reads `.nvmrc`)
 - pnpm (the version is pinned in the `packageManager` field of `package.json`)
 - A LiveKit Cloud project
-- [Ollama](https://ollama.com) for the local LLM (not needed with `LLM_PROVIDER=anthropic`)
-- Docker for [Speaches](https://speaches.ai), which serves speech to text and text to speech
+- An Anthropic API key, or [Ollama](https://ollama.com) with `LLM_PROVIDER=ollama`
+- An Apple Silicon Mac with [uv](https://docs.astral.sh/uv/) for the speech models
 
 ## Setup
 
@@ -31,60 +31,45 @@ cp .env.example .env
 
 `DATABASE_URL` is not used yet.
 
-### Local voice stack
+### Voice pipeline
 
-The agent listens, thinks and speaks with local models by default:
+| Step           | Runs in                    | Default model                                        |
+| -------------- | -------------------------- | ---------------------------------------------------- |
+| Voice activity | the agent (Silero)         | bundled with `@livekit/agents`                       |
+| Speech to text | mlx-audio on the Mac's GPU | `mlx-community/nemotron-3.5-asr-streaming-0.6b-8bit` |
+| LLM            | Anthropic API              | `claude-haiku-5-5`                                   |
+| Text to speech | mlx-audio on the Mac's GPU | `mlx-community/chatterbox-turbo-4bit`                |
 
-| Step           | Runs in            | Default model                                             |
-| -------------- | ------------------ | --------------------------------------------------------- |
-| Voice activity | the agent (Silero) | bundled with `@livekit/agents`                            |
-| Speech to text | Speaches in Docker | `Systran/faster-whisper-base.en`                          |
-| LLM            | Ollama             | `vip-patient` (`llama3.2:1b` with a 4096-token context)   |
-| Text to speech | Speaches in Docker | `speaches-ai/piper-en_US-hfc_female-medium` and `…_male…` |
-
-```bash
-docker compose up -d
-pnpm voice:setup
-```
-
-`pnpm voice:setup` downloads the speech models into the `hf-hub-cache` volume and, when `LLM_PROVIDER` is `ollama`, pulls `llama3.2:1b` and creates `vip-patient` from it. The derived model exists because Ollama otherwise loads the model with its largest context, which took 6 GB of memory here. Run the command again after changing a model in `.env`.
-
-Speaches keeps models loaded (`WHISPER__TTL: -1`), and the agent warms the speech models when a worker process starts and the Ollama model when an interview starts.
-
-Docker on macOS has no GPU access, so Speaches runs on the CPU. `compose.yaml` pins it to 4 cores with `cpuset` and 4 GB of memory. A CPU quota (`cpus`) instead of `cpuset` makes the speech runtime start one thread per host core and slows synthesis several times over. Ollama runs natively and uses Metal.
-
-Measured on an M1 Pro, time until a reply sentence of about 50 characters is synthesized: Piper 0.4 to 0.5 s, Kokoro 1.5 to 1.7 s. Piper is the default for that reason and picks its voice by the sex of the patient. To get the Kokoro voices of the cases back, set `TTS_MODEL=speaches-ai/Kokoro-82M-v1.0-ONNX`; leave `TTS_MODEL` empty for Piper. Whisper `base.en` needs 1 to 2 s for a 7 s question, depending on what else the machine is doing; `distil-small.en` took 2.5 to 3 s and was not more accurate.
-
-Local speech to text is not streaming: the whole question is uploaded after you stop speaking. Each case passes its drug names and conditions to Whisper as a prompt, which fixed spellings such as "Ramaprel" for ramipril in testing.
-
-### Fast hosted preset
-
-For the lowest latency and the most accurate transcripts, run all three steps hosted:
+Set `ANTHROPIC_API_KEY` in `.env`, then:
 
 ```bash
-STT_PROVIDER=livekit
-LLM_PROVIDER=anthropic
-ANTHROPIC_API_KEY=...
-TTS_PROVIDER=livekit
+pnpm voice:mlx     # needs uv; serves on MLX_URL, keep it running
+pnpm voice:setup   # in a second terminal: downloads and loads both speech models
+pnpm dev:all       # web, agent and the mlx-audio server together
 ```
 
-- `STT_PROVIDER=livekit` streams audio to LiveKit Inference with `LIVEKIT_STT_MODEL` (default `deepgram/nova-3-medical`). The vocabulary of the case is sent as key terms. Billed to your LiveKit Cloud project.
-- `LLM_PROVIDER=anthropic` uses `ANTHROPIC_MODEL` (default `claude-haiku-5-5`, the fastest; `claude-opus-5-5` is slower and stronger). Extended thinking stays off because the LiveKit Anthropic plugin does not enable it.
-- `TTS_PROVIDER=livekit` uses `LIVEKIT_TTS_MODEL` (default `xai/tts-1`) and turns on LiveKit's expressive mode, so the patient can audibly breathe in, sigh or cough. The markers are stripped from the transcript. The small local Ollama model does not place them reliably.
+`pnpm voice:setup` is only needed once per model; `pnpm dev:all` starts the [mlx-audio](https://github.com/Blaizzy/mlx-audio) server itself. The speech models are about 760 MB and 420 MB. This speech path has not been run or timed on the M1 Pro yet.
 
-Each of the three can be switched on its own, for example Anthropic with local speech.
+**LLM.** `ANTHROPIC_MODEL` picks the model (`claude-haiku-5-5` is the fastest; `claude-opus-5-5` is slower and stronger). Extended thinking stays off because the LiveKit Anthropic plugin does not enable it. For a fully local setup, set `LLM_PROVIDER=ollama`; `pnpm voice:setup` then pulls `llama3.2:1b` and creates `vip-patient` from it with a 4096-token context, because Ollama otherwise loads the model with its largest context, which took 6 GB of memory here. No Anthropic key is needed in that case. The small model places the sound tags unreliably and does not move the avatar.
+
+**Speech to text.** Audio is sent over a websocket while you speak and partial transcripts come back during the sentence. The server runs its own voice activity detection and only transcribes while someone is speaking. In this mode the server ignores the vocabulary of the case and detects the language itself, so drug names may be misspelled. A model whose name contains neither `streaming` nor `realtime`, for example `MLX_STT_MODEL=mlx-community/whisper-large-v3-turbo-q4` (about 460 MB), is used differently: the whole question is uploaded after you stop speaking, together with the drug names and conditions of the case as a prompt.
+
+**Text to speech.** The patient is told to write `[cough]`, `[sigh]`, `[sniff]`, `[groan]`, `[gasp]`, `[clear throat]`, `[chuckle]` or `[laugh]`, and the model voices them. There is no sneeze. The tags are removed from the transcript. Audio plays while the rest of the sentence is still being generated, in pieces of about half a second, and the request is closed when you interrupt, which stops generation on the server. If playback stutters because the Mac generates slower than real time, set `MLX_TTS_STREAM=off`; each sentence is then synthesized as a whole before it plays. Every patient has the same built-in voice, whatever their sex, and the model is English only.
+
+Speech to text and text to speech share one GPU and one server process.
 
 ### Turn-taking
 
-Replies are capped at 150 tokens. The agent uses LiveKit's hosted turn detector with a local fallback and adaptive interruption in both `dev` and `start` mode, waits 0.3 to 2 s after you stop speaking, and resumes its sentence when an interruption turns out to be a cough or background noise. LLM requests time out after 8 s and speech requests after 15 s; failures show up under Errors in the debug panel, next to the measured end-to-end response time of each turn.
+The agent uses LiveKit's hosted turn detector with a local fallback and adaptive interruption in both `dev` and `start` mode, waits 0.3 to 2 s after you stop speaking, and resumes its sentence when an interruption turns out to be a cough or background noise. LLM requests time out after 8 s; a speech request times out when no audio arrives for 15 s. Failures show up under Errors in the debug panel, next to the measured end-to-end response time of each turn.
 
 ## Commands
 
 ```bash
 pnpm dev          # Nuxt dev server on http://localhost:3000
 pnpm dev:agent    # agent worker in watch mode
-pnpm dev:all      # both in parallel
-pnpm voice:setup  # download speech models, create the Ollama model
+pnpm dev:all      # both in parallel, plus the mlx-audio server
+pnpm voice:setup  # download speech models, create the Ollama model if used
+pnpm voice:mlx    # mlx-audio server for speech to text and text to speech
 pnpm build        # production build into .output/
 pnpm test         # Vitest
 pnpm lint         # ESLint and Oxfmt check
@@ -114,7 +99,7 @@ server/   Nitro API routes
 shared/   types, constants and schemas used everywhere
 engine/   pure business logic: schemas/, domain/, config/
 agent/    LiveKit Agents worker with its own tsconfig
-compose.yaml  Speaches service for speech to text and text to speech
+scripts/  voice setup and the mlx-audio server launcher
 ```
 
 The `~engine` and `~shared` aliases are defined in `nuxt.config.ts`, `agent/tsconfig.json` and `vitest.config.ts`. Change all three together.

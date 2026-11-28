@@ -1,4 +1,5 @@
 import { DEBUG_MAX_ERRORS, DEBUG_MAX_MOVES, DEBUG_MAX_TURNS } from '../config/debug'
+import { VOICE_DEFAULTS } from '../config/voice'
 import type { AvatarBody, BodyCommand, BodyMoment } from '../schemas/avatar'
 import type { PatientCase } from '../schemas/case'
 import {
@@ -12,7 +13,7 @@ import {
   type DebugSttStats,
   type DebugTurn,
 } from '../schemas/debug'
-import type { SpeechVoice, VoiceConfig } from './voice'
+import type { VoiceConfig } from './voice'
 
 export type DebugSegmentKey = 'turnEnd' | 'llm' | 'tts'
 
@@ -57,30 +58,25 @@ function host(url: string): string {
   }
 }
 
-export function describePipeline(config: VoiceConfig, voice: SpeechVoice): DebugPipeline {
+export function describePipeline(config: VoiceConfig): DebugPipeline {
+  const provider = VOICE_DEFAULTS.speechProvider
   return {
-    stt:
-      config.stt.provider === 'speaches'
-        ? {
-            provider: 'speaches',
-            model: config.stt.model,
-            endpoint: host(config.stt.baseURL),
-            language: config.stt.language,
-          }
-        : { provider: 'livekit', model: config.stt.model, language: config.stt.language },
+    stt: {
+      provider,
+      model: config.stt.model,
+      endpoint: host(config.stt.baseURL),
+      language: config.stt.language,
+    },
     llm:
       config.llm.provider === 'ollama'
         ? { provider: 'ollama', model: config.llm.model, endpoint: host(config.llm.baseURL) }
         : { provider: 'anthropic', model: config.llm.model },
-    tts:
-      config.tts.provider === 'speaches'
-        ? {
-            provider: 'speaches',
-            model: voice.model,
-            endpoint: host(config.tts.baseURL),
-            voice: voice.voice,
-          }
-        : { provider: 'livekit', model: voice.model, voice: voice.voice },
+    tts: {
+      provider,
+      model: config.tts.model,
+      endpoint: host(config.tts.baseURL),
+      voice: config.tts.voice,
+    },
   }
 }
 

@@ -15,7 +15,6 @@ import {
 } from '@livekit/agents'
 import * as anthropic from '@livekit/agents-plugin-anthropic'
 import * as openai from '@livekit/agents-plugin-openai'
-import OpenAI from 'openai'
 import { z } from 'zod'
 import {
   BODY_TOOL_DESCRIPTION,
@@ -23,10 +22,10 @@ import {
   BodyToolSchema,
   DebugMessageSchema,
   PATIENT_INSTRUCTIONS,
+  SOUND_TAGS,
   type DebugMessage,
   type LlmConfig,
   type ToolSpeechLedger,
-  type SpeechVoice,
   type SttConfig,
   type TtsConfig,
   VOICE_DEFAULTS,
@@ -43,12 +42,12 @@ import {
   getCase,
   initialBody,
   moveBody,
-  resolveTtsVoice,
   resolveTurnHandling,
   resolveVoiceConfig,
   toReplyDebugMessage,
 } from '~engine'
 import { APP_NAME, BODY_RPC_METHOD, CASE_ATTRIBUTE, DEBUG_TOPIC } from '~shared/constants'
+import { MlxTTS } from './mlxTts'
 import { warmOllama, warmSpeech } from './warmup'
 
 if (existsSync('.env')) process.loadEnvFile('.env')
@@ -79,25 +78,9 @@ function loadVoiceConfig(): VoiceConfig {
 
 const config = loadVoiceConfig()
 
-const SPEACHES_API_KEY = 'speaches'
 const OLLAMA_API_KEY = 'ollama'
+const MLX_API_KEY = 'mlx'
 const BODY_RPC_TIMEOUT_MS = 3000
-
-const speachesBaseURL =
-  config.stt.provider === 'speaches'
-    ? config.stt.baseURL
-    : config.tts.provider === 'speaches'
-      ? config.tts.baseURL
-      : undefined
-
-const speaches = speachesBaseURL
-  ? new OpenAI({
-      baseURL: speachesBaseURL,
-      apiKey: SPEACHES_API_KEY,
-      maxRetries: 1,
-      timeout: VOICE_DEFAULTS.speechTimeoutMs,
-    })
-  : undefined
 
 type AnthropicChat = Parameters<anthropic.LLM['chat']>[0]
 
@@ -131,27 +114,31 @@ function createLlm(llm: LlmConfig) {
 }
 
 function createStt(stt: SttConfig, vocabulary: string[]) {
-  if (stt.provider === 'livekit') {
-    return new inference.STT({ model: stt.model, language: stt.language })
-  }
+  const turn = VOICE_DEFAULTS.mlxSttTurnDetection
   return new openai.STT({
-    client: speaches,
-    apiKey: SPEACHES_API_KEY,
+    baseURL: stt.baseURL,
+    apiKey: MLX_API_KEY,
     model: stt.model,
     language: stt.language,
-    prompt: buildSttPrompt(vocabulary),
-    temperature: 0,
-    useRealtime: false,
+    ...(stt.streaming
+      ? {
+          useRealtime: true,
+          turnDetection: {
+            type: 'server_vad',
+            threshold: turn.threshold,
+            prefix_padding_ms: turn.prefixPaddingMs,
+            silence_duration_ms: turn.silenceDurationMs,
+          },
+        }
+      : { useRealtime: false, prompt: buildSttPrompt(vocabulary), temperature: 0 }),
   })
 }
 
-function createTts(tts: TtsConfig, { model, voice }: SpeechVoice) {
-  if (tts.provider === 'livekit') return new inference.TTS({ model, voice })
-  return new openai.TTS({
-    client: speaches,
-    apiKey: SPEACHES_API_KEY,
-    model,
-    voice: voice as openai.TTSVoices,
+function createTts(tts: TtsConfig) {
+  return new MlxTTS({
+    ...tts,
+    sampleRate: VOICE_DEFAULTS.mlxSampleRate,
+    streamingIntervalSeconds: VOICE_DEFAULTS.mlxTtsStreamingIntervalSeconds,
   })
 }
 
@@ -191,7 +178,7 @@ class PatientAgent extends voice.Agent {
   ) {
     const source = await voice.Agent.default.llmNode(this, chatCtx, toolCtx, modelSettings)
     if (!source) return null
-    const filter = createSpokenTextFilter()
+    const filter = createSpokenTextFilter(SOUND_TAGS)
     const reply = this.#ledger.reply()
     let lastId = ''
     return source.pipeThrough(
@@ -219,11 +206,37 @@ class PatientAgent extends voice.Agent {
       }),
     )
   }
+
+  override async transcriptionNode(
+    text: Parameters<voice.Agent['transcriptionNode']>[0],
+    modelSettings: voice.ModelSettings,
+  ) {
+    const source = await voice.Agent.default.transcriptionNode(this, text, modelSettings)
+    if (!source) return source
+    const filter = createSpokenTextFilter()
+    type Chunk =
+      Awaited<ReturnType<voice.Agent['transcriptionNode']>> extends ReadableStream<infer T> | null
+        ? T
+        : never
+    return source.pipeThrough(
+      new TransformStream<Chunk, Chunk>({
+        transform(chunk, controller) {
+          if (typeof chunk !== 'string') return controller.enqueue(chunk)
+          const spoken = filter.push(chunk)
+          if (spoken) controller.enqueue(spoken)
+        },
+        flush(controller) {
+          const spoken = filter.flush()
+          if (spoken) controller.enqueue(spoken)
+        },
+      }),
+    )
+  }
 }
 
 export default defineAgent({
   prewarm: async () => {
-    if (speaches) await warmSpeech(speaches, config)
+    void warmSpeech(config)
   },
   entry: async (ctx: JobContext) => {
     await ctx.connect()
@@ -266,18 +279,15 @@ export default defineAgent({
         }
       : undefined
 
-    const expressive = config.tts.provider === 'livekit'
-    const speechVoice = resolveTtsVoice(config.tts, patientCase)
     const vocabulary = buildSttVocabulary(patientCase)
-    const turn = resolveTurnHandling(config)
+    const turn = resolveTurnHandling()
     const retry = { retryIntervalMs: VOICE_DEFAULTS.retryIntervalMs }
 
     const session = new voice.AgentSession({
       vad: new inference.VAD(),
       stt: createStt(config.stt, vocabulary),
       llm: createLlm(config.llm),
-      tts: createTts(config.tts, speechVoice),
-      expressive,
+      tts: createTts(config.tts),
       turnHandling: {
         turnDetection: new inference.TurnDetector(turn.turnDetector),
         endpointing: turn.endpointing,
@@ -289,9 +299,6 @@ export default defineAgent({
         sttConnOptions: { ...retry, maxRetry: 2, timeoutMs: VOICE_DEFAULTS.speechTimeoutMs },
         ttsConnOptions: { ...retry, maxRetry: 1, timeoutMs: VOICE_DEFAULTS.speechTimeoutMs },
       },
-      ...(config.stt.provider === 'livekit'
-        ? { keytermsOptions: { keyterms: vocabulary, keytermDetection: { enabled: false } } }
-        : {}),
     })
 
     session.on(voice.AgentSessionEventTypes.MetricsCollected, (event) => {
@@ -333,7 +340,6 @@ export default defineAgent({
         {
           instructions: patientCase
             ? buildPatientInstructions(patientCase, {
-                expressive,
                 body: config.avatarControl ? body : undefined,
               })
             : PATIENT_INSTRUCTIONS,
@@ -346,7 +352,7 @@ export default defineAgent({
 
     publishDebug({
       kind: 'pipeline',
-      pipeline: describePipeline(config, speechVoice),
+      pipeline: describePipeline(config),
       persona: describePersona(patientCase, config),
       runtime: {
         agents: version,

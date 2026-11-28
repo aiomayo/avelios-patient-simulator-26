@@ -6,7 +6,12 @@ export interface SpokenTextFilter {
   flush(): string
 }
 
-export function createSpokenTextFilter(): SpokenTextFilter {
+function tagKey(text: string): string {
+  return text.trim().toLowerCase().replace(/\s+/g, ' ')
+}
+
+export function createSpokenTextFilter(soundTags: readonly string[] = []): SpokenTextFilter {
+  const kept = new Set(soundTags.map(tagKey))
   let closer: string | null = null
   let held = ''
   let lastEmitted = ''
@@ -37,8 +42,13 @@ export function createSpokenTextFilter(): SpokenTextFilter {
         continue
       }
       if (char === closer) {
+        const tag = char === ']' ? tagKey(held.slice(1)) : ''
         closer = null
         held = ''
+        if (kept.has(tag)) {
+          out += emit(`[${tag}]`)
+          continue
+        }
         trimNext = lastEmitted === '' || /\s/.test(lastEmitted)
         continue
       }

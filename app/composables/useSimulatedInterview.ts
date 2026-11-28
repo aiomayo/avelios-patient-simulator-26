@@ -72,17 +72,17 @@ const GENERIC_SCRIPT: ScriptLine[] = [
 
 const SIMULATED_PIPELINE = {
   stt: {
-    provider: 'speaches',
-    model: 'Systran/faster-whisper-base.en',
-    endpoint: 'localhost:8000',
+    provider: 'mlx',
+    model: 'mlx-community/nemotron-3.5-asr-streaming-0.6b-8bit',
+    endpoint: 'localhost:8001',
     language: 'en',
   },
-  llm: { provider: 'ollama', model: 'llama3.2:1b', endpoint: 'localhost:11434' },
+  llm: { provider: 'anthropic', model: 'claude-haiku-5-5' },
   tts: {
-    provider: 'speaches',
-    model: 'speaches-ai/Kokoro-82M-v1.0-ONNX',
-    endpoint: 'localhost:8000',
-    voice: 'af_heart',
+    provider: 'mlx',
+    model: 'mlx-community/chatterbox-turbo-4bit',
+    endpoint: 'localhost:8001',
+    voice: 'default',
   },
 }
 

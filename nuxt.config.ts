@@ -17,6 +17,19 @@ export default defineNuxtConfig({
     '~engine': fileURLToPath(new URL('./engine', import.meta.url)),
     '~shared': fileURLToPath(new URL('./shared', import.meta.url)),
   },
+  vite: {
+    resolve: { dedupe: ['three'] },
+    optimizeDeps: {
+      include: [
+        'three',
+        'three/addons/loaders/GLTFLoader.js',
+        'three/addons/libs/meshopt_decoder.module.js',
+        'three/addons/environments/RoomEnvironment.js',
+        '@met4citizen/talkinghead',
+        '@met4citizen/headaudio/dist/headaudio.min.mjs',
+      ],
+    },
+  },
   typescript: {
     strict: true,
     sharedTsConfig: {

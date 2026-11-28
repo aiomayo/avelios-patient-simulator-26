@@ -1,7 +1,7 @@
 {
   "patients": [
     {
-      "id": "gertrud-stroke",
+      "id": "gertrud-heart-attack",
       "first_name": "Gertrud",
       "last_name": "Müller",
       "age": "78",
@@ -32,7 +32,7 @@
         }
       ],
 
-      "illness": "heart stroke",
+      "illness": "heart attack",
       "information": [
         {
           "content": "chest pain",
@@ -165,6 +165,16 @@
           "importance": "1"
         },
         {
+          "content": "only head feels hot, body feels normal",
+          "transparency": "0.3",
+          "importance": "1"
+        },
+        {
+          "content": "drank several bottels of water because it was so hot",
+          "transparency": "0.5",
+          "importance": "1"
+        },
+        {
           "content": "Spend the whole day at the Bundesjugendspiele (schools sports turnament)",
           "transparency": "0.9",
           "importance": "1"
@@ -232,7 +242,56 @@
           "importance": "1"
         }
       ]
+    },
+
+    {
+      "id": "jürgen-stroke",
+      "first_name": "Jürgen",
+      "last_name": "Franke",
+      "age": "82",
+      "sex": "male",
+
+      "chattiness": "0.2",
+      "friendliness": "0.9",
+      "pain": "0.8",
+      "exaggeration": "-0.4",
+
+      "pre-existing_conditions": [],
+      "medication": [],
+
+      "illness": "stroke",
+      "information": [
+        {
+          "content": "trouble moving his right arm",
+          "transparency": "1",
+          "importance": "1"
+        },
+        {
+          "content": "trouble speaking",
+          "transparency": "1",
+          "importance": "1"
+        },
+        {
+          "content": "tongue feels numb",
+          "transparency": "0.9",
+          "importance": "1"
+        },
+        {
+          "content": "armes stretched to the front don't stay in the same position when he closes his eyes",
+          "transparency": "0.7",
+          "importance": "1"
+        },
+        {
+          "content": "feels dizzy",
+          "transparency": "0.5",
+          "importance": "1"
+        },
+        {
+          "content": "wife send him to the doctor",
+          "transparency": "0.3",
+          "importance": "0"
+        }
+      ]
     }
   ]
 }
-

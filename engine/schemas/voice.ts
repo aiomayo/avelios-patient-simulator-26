@@ -35,6 +35,10 @@ const url = (fallback: string) =>
   text(fallback).pipe(z.url().transform((value) => value.replace(/\/+$/, '')))
 
 export const SpeechEnvSchema = z.object({
+  SPEECH_SERVER: provider(['auto', 'mlx', 'speaches'], 'auto'),
+  SPEACHES_URL: url(VOICE_DEFAULTS.speachesUrl),
+  SPEACHES_STT_MODEL: text(VOICE_DEFAULTS.speachesSttModel),
+  SPEACHES_TTS_MODEL: text(VOICE_DEFAULTS.speachesTtsModel),
   MLX_URL: url(VOICE_DEFAULTS.mlxUrl),
   MLX_TTS_MODEL: text(VOICE_DEFAULTS.mlxTtsModel),
   MLX_TTS_STREAM: toggle(),

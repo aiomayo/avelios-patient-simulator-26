@@ -18,7 +18,7 @@ async function load(name: string, url: string, body?: unknown): Promise<void> {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(VOICE_DEFAULTS.mlxLoadTimeoutMs),
+      signal: AbortSignal.timeout(VOICE_DEFAULTS.speechLoadTimeoutMs),
     })
     if (!response.ok) throw new Error(`the server returned ${response.status}`)
     await response.arrayBuffer()
@@ -29,7 +29,7 @@ async function load(name: string, url: string, body?: unknown): Promise<void> {
 }
 
 async function serverReady(baseURL: string): Promise<boolean> {
-  const deadline = performance.now() + VOICE_DEFAULTS.mlxLoadTimeoutMs
+  const deadline = performance.now() + VOICE_DEFAULTS.speechLoadTimeoutMs
   let announced = false
   while (performance.now() < deadline) {
     try {
@@ -38,21 +38,39 @@ async function serverReady(baseURL: string): Promise<boolean> {
       })
       if (response.ok) return true
     } catch {
-      if (!announced) log().info(`waiting for the mlx-audio server at ${baseURL}`)
+      if (!announced) log().info(`waiting for the speech server at ${baseURL}`)
       announced = true
     }
     await new Promise((done) => setTimeout(done, SERVER_POLL_INTERVAL_MS))
   }
-  log().warn(`no mlx-audio server at ${baseURL}. Start it with pnpm dev or pnpm voice:mlx.`)
+  log().warn(`no speech server at ${baseURL}. Start it with pnpm dev or pnpm dev:speech.`)
   return false
 }
 
-export async function warmSpeech({ stt, tts }: SpeechConfig): Promise<void> {
+async function downloadMissing(baseURL: string, models: string[]): Promise<void> {
+  let installed: string[] = []
+  try {
+    const response = await fetch(`${baseURL}/models`)
+    const body = (await response.json()) as { data?: Array<{ id: string }> }
+    installed = (body.data ?? []).map((model) => model.id)
+  } catch (error) {
+    log().warn(`could not list the speech models: ${reason(error)}`)
+  }
+  for (const model of new Set(models)) {
+    if (!installed.includes(model)) await load(`model ${model}`, `${baseURL}/models/${model}`)
+  }
+}
+
+export async function warmSpeech({ server, stt, tts }: SpeechConfig): Promise<void> {
   if (!(await serverReady(tts.baseURL))) return
-  await load(
-    `transcription model ${stt.model}`,
-    `${stt.baseURL}/models?model_name=${encodeURIComponent(stt.model)}`,
-  )
+  if (server === 'speaches') {
+    await downloadMissing(tts.baseURL, [stt.model, tts.model])
+  } else {
+    await load(
+      `transcription model ${stt.model}`,
+      `${stt.baseURL}/models?model_name=${encodeURIComponent(stt.model)}`,
+    )
+  }
   await load(`speech model ${tts.model}`, `${tts.baseURL}/audio/speech`, {
     model: tts.model,
     voice: tts.voice,

@@ -1,5 +1,4 @@
 import { DEBUG_MAX_ERRORS, DEBUG_MAX_MOVES, DEBUG_MAX_TURNS } from '../config/debug'
-import { VOICE_DEFAULTS } from '../config/voice'
 import type { AvatarBody, BodyCommand, BodyMoment } from '../schemas/avatar'
 import type { PatientCase } from '../schemas/case'
 import {
@@ -58,8 +57,8 @@ function host(url: string): string {
   }
 }
 
-export function describePipeline(config: VoiceConfig): DebugPipeline {
-  const provider = VOICE_DEFAULTS.speechProvider
+export function describePipeline(config: VoiceConfig, voice = config.tts.voice): DebugPipeline {
+  const provider = config.server
   return {
     stt: {
       provider,
@@ -75,7 +74,7 @@ export function describePipeline(config: VoiceConfig): DebugPipeline {
       provider,
       model: config.tts.model,
       endpoint: host(config.tts.baseURL),
-      voice: config.tts.voice,
+      voice,
     },
   }
 }

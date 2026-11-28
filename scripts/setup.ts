@@ -52,7 +52,7 @@ async function askForMissingSettings() {
 
 function loadConfig(): VoiceConfig {
   try {
-    return resolveVoiceConfig(process.env)
+    return resolveVoiceConfig(process.env, process)
   } catch (error) {
     if (!(error instanceof z.ZodError)) throw error
     fail(`Invalid voice configuration in ${ENV_FILE}.\n${z.prettifyError(error)}`)

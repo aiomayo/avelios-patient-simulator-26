@@ -10,7 +10,7 @@ import {
 
 const CHANNELS = 1
 
-export interface MlxTtsOptions {
+export interface SpeechTtsOptions {
   baseURL: string
   model: string
   voice: string
@@ -21,11 +21,11 @@ export interface MlxTtsOptions {
 
 type Frame = ReturnType<AudioByteStream['write']>[number]
 
-export class MlxTTS extends tts.TTS {
-  label = 'mlx.TTS'
-  readonly #options: MlxTtsOptions
+export class SpeechTTS extends tts.TTS {
+  label = 'speech.TTS'
+  readonly #options: SpeechTtsOptions
 
-  constructor(options: MlxTtsOptions) {
+  constructor(options: SpeechTtsOptions) {
     super(options.sampleRate, CHANNELS, { streaming: false })
     this.#options = options
   }
@@ -43,23 +43,23 @@ export class MlxTTS extends tts.TTS {
     connOptions?: APIConnectOptions,
     abortSignal?: AbortSignal,
   ): tts.ChunkedStream {
-    return new MlxChunkedStream(this, text, this.#options, connOptions, abortSignal)
+    return new SpeechChunkedStream(this, text, this.#options, connOptions, abortSignal)
   }
 
   stream(): tts.SynthesizeStream {
-    throw new Error('mlx.TTS takes one sentence per request')
+    throw new Error('speech.TTS takes one sentence per request')
   }
 }
 
-class MlxChunkedStream extends tts.ChunkedStream {
-  label = 'mlx.ChunkedStream'
-  readonly #options: MlxTtsOptions
+class SpeechChunkedStream extends tts.ChunkedStream {
+  label = 'speech.ChunkedStream'
+  readonly #options: SpeechTtsOptions
   readonly #idleTimeoutMs: number
 
   constructor(
-    owner: MlxTTS,
+    owner: SpeechTTS,
     text: string,
-    options: MlxTtsOptions,
+    options: SpeechTtsOptions,
     connOptions: APIConnectOptions = DEFAULT_API_CONNECT_OPTIONS,
     abortSignal?: AbortSignal,
   ) {
@@ -94,13 +94,12 @@ class MlxChunkedStream extends tts.ChunkedStream {
           voice,
           input: this.inputText,
           response_format: 'pcm',
-          stream: streaming,
-          streaming_interval: streamingIntervalSeconds,
+          ...(streaming ? { stream: true, streaming_interval: streamingIntervalSeconds } : {}),
         }),
         signal: AbortSignal.any([this.abortSignal, idle.signal]),
       })
       if (!response.ok || !response.body) {
-        throw new APIConnectionError({ message: `mlx-audio returned ${response.status}` })
+        throw new APIConnectionError({ message: `the speech server returned ${response.status}` })
       }
 
       const frames = new AudioByteStream(sampleRate, CHANNELS)
@@ -114,12 +113,12 @@ class MlxChunkedStream extends tts.ChunkedStream {
       if (this.abortSignal.aborted) return
       if (idle.signal.aborted) {
         throw new APITimeoutError({
-          message: `mlx-audio sent no audio for ${this.#idleTimeoutMs} ms`,
+          message: `the speech server sent no audio for ${this.#idleTimeoutMs} ms`,
         })
       }
       if (error instanceof APIConnectionError) throw error
       throw new APIConnectionError({
-        message: `mlx-audio request failed: ${error instanceof Error ? error.message : String(error)}`,
+        message: `speech request failed: ${error instanceof Error ? error.message : String(error)}`,
       })
     } finally {
       clearTimeout(timer)

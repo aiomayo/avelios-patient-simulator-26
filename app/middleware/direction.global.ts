@@ -3,15 +3,19 @@ const DEPTHS: [prefix: string, depth: number][] = [
   ['/debrief', 2],
 ]
 
-const CLIPBOARD = '/personas'
+const CLIPBOARDS = ['/personas', '/diagnosis']
 
 function depthOf(path: string): number {
   return DEPTHS.find(([prefix]) => path.startsWith(prefix))?.[1] ?? 0
 }
 
+function onClipboard(path: string): boolean {
+  return CLIPBOARDS.some((prefix) => path.startsWith(prefix))
+}
+
 function directionOf(to: string, from: string): 'up' | 'down' | 'back' | 'forward' {
-  if (to.startsWith(CLIPBOARD)) return 'up'
-  if (from.startsWith(CLIPBOARD)) return 'down'
+  if (onClipboard(to)) return 'up'
+  if (onClipboard(from)) return 'down'
   return depthOf(to) < depthOf(from) ? 'back' : 'forward'
 }
 

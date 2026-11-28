@@ -2,7 +2,9 @@
   <div ref="pile" class="sheet-pile">
     <Transition :name="motion" @before-leave="lift" @enter="land">
       <article :key="sheetKey" class="sheet">
-        <h2 class="sheet-title">{{ title }}</h2>
+        <h2 class="sheet-title">
+          <slot name="title">{{ title }}</slot>
+        </h2>
         <div class="sheet-body">
           <slot />
         </div>

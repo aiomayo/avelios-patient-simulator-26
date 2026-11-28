@@ -36,7 +36,7 @@
         class="button-ink focus-ring h-12 px-5"
         @click="emit('end')"
       >
-        End and debrief
+        End and diagnose
       </button>
     </div>
 

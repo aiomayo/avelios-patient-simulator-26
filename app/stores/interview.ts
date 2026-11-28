@@ -1,8 +1,10 @@
 import { initialBody, moodFromExpression } from '~engine/domain/avatar'
 import { applySegment, type TranscriptSegment } from '~engine/domain/transcript'
 import type { DebriefReport } from '~engine/domain/debrief'
+import type { DiagnosisReport } from '~engine/domain/diagnosis'
 import type { AvatarBody, AvatarMood, BodyMove } from '~engine/schemas/avatar'
 import type { CaseSummary } from '~engine/schemas/case'
+import type { DiagnosisAnswer } from '~engine/schemas/diagnosis'
 import type { InstrumentId, Reading } from '~engine/schemas/instrument'
 import type { TranscriptEntry } from '~engine/schemas/transcript'
 
@@ -18,6 +20,8 @@ interface StoredInterview {
   entries: TranscriptEntry[]
   readings?: TimedReading[]
   durationMs: number
+  answer?: DiagnosisAnswer | null
+  diagnosisReview?: DiagnosisReport | null
 }
 
 export const useInterviewStore = defineStore('interview', () => {
@@ -38,6 +42,8 @@ export const useInterviewStore = defineStore('interview', () => {
   const durationMs = ref(0)
   const failure = ref<InterviewFailure | null>(null)
   const report = ref<DebriefReport | null>(null)
+  const answer = ref<DiagnosisAnswer | null>(null)
+  const diagnosisReview = ref<DiagnosisReport | null>(null)
 
   const mood = computed<InterviewMood>(() => {
     if (phase.value !== 'live') return 'idle'
@@ -64,6 +70,8 @@ export const useInterviewStore = defineStore('interview', () => {
     durationMs.value = 0
     failure.value = null
     report.value = null
+    answer.value = null
+    diagnosisReview.value = null
   }
 
   function setPhase(next: InterviewPhase) {
@@ -122,12 +130,29 @@ export const useInterviewStore = defineStore('interview', () => {
     durationMs.value = startedAt.value === null ? 0 : Date.now() - startedAt.value
     phase.value = 'ended'
     measuring.value = null
+    persist()
+  }
+
+  function submitAnswer(next: DiagnosisAnswer | null) {
+    answer.value = next
+    diagnosisReview.value = null
+    persist()
+  }
+
+  function setDiagnosisReview(next: DiagnosisReport | null) {
+    diagnosisReview.value = next
+    persist()
+  }
+
+  function persist() {
     if (!patient.value) return
     const stored: StoredInterview = {
       patient: patient.value,
       entries: entries.value,
       readings: readings.value,
       durationMs: durationMs.value,
+      answer: answer.value,
+      diagnosisReview: diagnosisReview.value,
     }
     try {
       sessionStorage.setItem(STORAGE_KEY, JSON.stringify(stored))
@@ -146,6 +171,8 @@ export const useInterviewStore = defineStore('interview', () => {
       entries.value = stored.entries
       readings.value = stored.readings ?? []
       durationMs.value = stored.durationMs
+      answer.value = stored.answer ?? null
+      diagnosisReview.value = stored.diagnosisReview ?? null
       phase.value = 'ended'
       return true
     } catch {
@@ -170,6 +197,8 @@ export const useInterviewStore = defineStore('interview', () => {
     durationMs,
     failure,
     report,
+    answer,
+    diagnosisReview,
     mood,
     prepare,
     setPhase,
@@ -183,6 +212,8 @@ export const useInterviewStore = defineStore('interview', () => {
     recordReading,
     fail,
     finish,
+    submitAnswer,
+    setDiagnosisReview,
     restore,
   }
 })

@@ -183,7 +183,7 @@ async function debrief() {
   confirming.value = false
   await driver.stop()
   store.finish()
-  await navigateTo('/debrief')
+  await navigateTo('/diagnosis')
 }
 
 async function requestEnd() {

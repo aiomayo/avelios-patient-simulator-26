@@ -1,0 +1,63 @@
+import { z } from 'zod'
+import { InstrumentIdSchema } from './instrument'
+import { AvatarSchema } from './avatar'
+
+export const CHECKLIST_CATEGORIES = [
+  'rapport',
+  'complaint',
+  'red-flags',
+  'background',
+  'perspective',
+] as const
+
+export const ChecklistCategorySchema = z.enum(CHECKLIST_CATEGORIES)
+
+export const ChecklistItemSchema = z.object({
+  id: z.string().min(1),
+  category: ChecklistCategorySchema,
+  label: z.string().min(1),
+})
+
+export const VitalSchema = z.object({
+  instrument: InstrumentIdSchema,
+  label: z.string().min(1),
+  value: z.string().min(1),
+  unit: z.string(),
+  indicated: z.boolean(),
+  rationale: z.string().min(1),
+})
+
+export const CaseSummarySchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  age: z.number().int().positive(),
+  sex: z.enum(['female', 'male']),
+  occupation: z.string().min(1),
+  setting: z.string().min(1),
+  difficulty: z.enum(['foundation', 'intermediate', 'advanced']),
+  minutes: z.number().int().positive(),
+  avatar: AvatarSchema,
+})
+
+export const PatientCaseSchema = CaseSummarySchema.extend({
+  complaint: z.string().min(1),
+  quote: z.string().min(1),
+  triageNote: z.string().min(1),
+  vitals: z.array(VitalSchema),
+  greeting: z.string().min(1),
+  manner: z.string().min(1),
+  facts: z.array(z.string().min(1)).min(1),
+  concern: z.string().min(1),
+  diagnosis: z.string().min(1),
+  differentials: z.array(z.string().min(1)),
+  teachingPoint: z.string().min(1),
+  voice: z.string().min(1),
+  vocabulary: z.array(z.string().min(1)).optional(),
+  checklist: z.array(ChecklistItemSchema).min(1),
+})
+
+export type ChecklistCategory = z.infer<typeof ChecklistCategorySchema>
+export type ChecklistItem = z.infer<typeof ChecklistItemSchema>
+export type Vital = z.infer<typeof VitalSchema>
+export type CaseSummary = z.infer<typeof CaseSummarySchema>
+export type PatientCase = z.infer<typeof PatientCaseSchema>

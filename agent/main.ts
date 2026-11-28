@@ -62,7 +62,7 @@ const missing = REQUIRED_ENV.filter((name) => !process.env[name])
 if (missing.length > 0) {
   fail(
     `missing environment variable(s) ${missing.join(', ')}.\n` +
-      'Copy .env.example to .env and fill in your LiveKit Cloud keys (see README).',
+      'Run pnpm dev:setup, which asks for them and saves them to .env.',
   )
 }
 

@@ -10,24 +10,26 @@ It runs as two processes. Nuxt serves the frontend and the API, and a LiveKit Ag
 - pnpm (the version is pinned in the `packageManager` field of `package.json`)
 - A LiveKit Cloud project
 - An Anthropic API key, or [Ollama](https://ollama.com) with `LLM_PROVIDER=ollama`
-- An Apple Silicon Mac with [uv](https://docs.astral.sh/uv/) for the speech models
+- An Apple Silicon Mac for the speech models
 
 ## Setup
 
 ```bash
-nvm use
 pnpm install
-cp .env.example .env
+pnpm dev
 ```
 
-### LiveKit Cloud keys
+`pnpm dev` first sets the project up and then starts the web app on <http://localhost:3000>, the agent and the speech server. The setup step:
 
-1. Sign in at <https://cloud.livekit.io> and create a project.
-2. In the project settings, open API Keys and create a key.
-3. Put the values into `.env`:
-   - `LIVEKIT_URL`: the project WebSocket URL, for example `wss://<project>.livekit.cloud`
-   - `LIVEKIT_API_KEY`
-   - `LIVEKIT_API_SECRET`
+1. creates `.env` from `.env.example` when there is none,
+2. asks in the terminal for the keys that are still empty and saves them to `.env`,
+3. downloads the avatar models into `public/avatars/`,
+4. with `LLM_PROVIDER=ollama`, pulls `llama3.2:1b` and creates the `vip-patient` model.
+
+Steps that are already done are skipped, so later starts go straight to the servers. You need two accounts for the keys:
+
+- **LiveKit Cloud.** Sign in at <https://cloud.livekit.io>, create a project and, in the project settings under API Keys, create a key. That gives `LIVEKIT_URL` (`wss://<project>.livekit.cloud`), `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET`.
+- **Anthropic.** `ANTHROPIC_API_KEY` from <https://console.anthropic.com>. Not needed with Ollama.
 
 `DATABASE_URL` points to the SQLite file. The default in `.env.example` is
 `.data/vip.sqlite`.
@@ -59,17 +61,11 @@ more detailed simulation cases.
 | LLM            | Anthropic API              | `claude-haiku-5-5`                                   |
 | Text to speech | mlx-audio on the Mac's GPU | `mlx-community/chatterbox-turbo-4bit`                |
 
-Set `ANTHROPIC_API_KEY` in `.env`, then:
+The [mlx-audio](https://github.com/Blaizzy/mlx-audio) speech server runs through [uv](https://docs.astral.sh/uv/), which brings its own Python; when uv is not installed, it is downloaded into `.uv/` in this folder. On the first start uv installs the Python packages and the agent has the server download both speech models (about 760 MB and 420 MB), so the first conversation can take several minutes to become possible. Later starts reuse the caches.
 
-```bash
-pnpm voice:mlx     # needs uv; serves on MLX_URL, keep it running
-pnpm voice:setup   # in a second terminal: downloads and loads both speech models
-pnpm dev:all       # web, agent and the mlx-audio server together
-```
+The speech server is not in Docker because the models run on MLX, which needs the GPU of an Apple Silicon Mac, and Docker on macOS has no GPU access. On another system, run `pnpm voice:mlx` on such a Mac and set `MLX_URL` to it. This speech path has not been run or timed on the M1 Pro yet.
 
-`pnpm voice:setup` is only needed once per model; `pnpm dev:all` starts the [mlx-audio](https://github.com/Blaizzy/mlx-audio) server itself. The speech models are about 760 MB and 420 MB. This speech path has not been run or timed on the M1 Pro yet.
-
-**LLM.** `ANTHROPIC_MODEL` picks the model (`claude-haiku-5-5` is the fastest; `claude-opus-5-5` is slower and stronger). Extended thinking stays off because the LiveKit Anthropic plugin does not enable it. For a fully local setup, set `LLM_PROVIDER=ollama`; `pnpm voice:setup` then pulls `llama3.2:1b` and creates `vip-patient` from it with a 4096-token context, because Ollama otherwise loads the model with its largest context, which took 6 GB of memory here. No Anthropic key is needed in that case. The small model places the sound tags unreliably and does not move the avatar.
+**LLM.** `ANTHROPIC_MODEL` picks the model (`claude-haiku-5-5` is the fastest; `claude-opus-5-5` is slower and stronger). Extended thinking stays off because the LiveKit Anthropic plugin does not enable it. For a fully local setup, set `LLM_PROVIDER=ollama`; the setup step then pulls `llama3.2:1b` and creates `vip-patient` from it with a 4096-token context, because Ollama otherwise loads the model with its largest context, which took 6 GB of memory here. No Anthropic key is needed in that case. The small model places the sound tags unreliably and does not move the avatar.
 
 **Speech to text.** Audio is sent over a websocket while you speak and partial transcripts come back during the sentence. The server runs its own voice activity detection and only transcribes while someone is speaking. In this mode the server ignores the vocabulary of the case and detects the language itself, so drug names may be misspelled. A model whose name contains neither `streaming` nor `realtime`, for example `MLX_STT_MODEL=mlx-community/whisper-large-v3-turbo-q4` (about 460 MB), is used differently: the whole question is uploaded after you stop speaking, together with the drug names and conditions of the case as a prompt.
 
@@ -84,12 +80,12 @@ The agent uses LiveKit's hosted turn detector with a local fallback and adaptive
 ## Commands
 
 ```bash
-pnpm dev          # Nuxt dev server on http://localhost:3000
-pnpm dev:agent    # agent worker in watch mode
-pnpm dev:all      # both in parallel, plus the mlx-audio server
+pnpm dev          # setup, then web app, agent worker and speech server
+pnpm dev:setup    # only the setup step
+pnpm dev:web      # only the Nuxt dev server on http://localhost:3000
+pnpm dev:agent    # only the agent worker, in watch mode
+pnpm voice:mlx    # only the mlx-audio speech server
 pnpm db:seed      # migrate SQLite and import patients/patients.json
-pnpm voice:setup  # download speech models, create the Ollama model if used
-pnpm voice:mlx    # mlx-audio server for speech to text and text to speech
 pnpm build        # production build into .output/
 pnpm test         # Vitest
 pnpm lint         # ESLint and Oxfmt check
@@ -122,7 +118,7 @@ server/   Nitro API routes
 shared/   types, constants and schemas used everywhere
 engine/   pure business logic: schemas/, domain/, config/
 agent/    LiveKit Agents worker with its own tsconfig
-scripts/  voice setup and the mlx-audio server launcher
+scripts/  setup, avatar download and the mlx-audio server launcher
 ```
 
 The `~engine` and `~shared` aliases are defined in `nuxt.config.ts`, `agent/tsconfig.json` and `vitest.config.ts`. Change all three together.

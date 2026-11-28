@@ -130,6 +130,108 @@
           "importance": "1"
         }
       ]
+    },
+    
+    {
+      "id": "sara-sunstroke",
+      "first_name": "Sara",
+      "last_name": "Fuchs",
+      "age": "17",
+      "sex": "female",
+
+      "chattiness": "0",
+      "friendliness": "0.5",
+      "pain": "0.2",
+      "exaggeration": "0.3",
+
+      "pre-existing_conditions": [],
+      "medication": [],
+
+      "illness": "sunstroke",
+      "information": [
+        {
+          "content": "feels dizzy",
+          "transparency": "1",
+          "importance": "1"
+        },
+        {
+          "content": "headache",
+          "transparency": "0.9",
+          "importance": "1"
+        },
+        {
+          "content": "head feels hot",
+          "transparency": "0.8",
+          "importance": "1"
+        },
+        {
+          "content": "Spend the whole day at the Bundesjugendspiele (schools sports turnament)",
+          "transparency": "0.9",
+          "importance": "1"
+        },
+        {
+          "content": "Spend the whole day in the sun without a capy",
+          "transparency": "0.5",
+          "importance": "1"
+        }
+      ]
+    },
+
+    {
+      "id": "tom-hypoglycemic",
+      "first_name": "Tom",
+      "last_name": "Ritter",
+      "age": "23",
+      "sex": "male",
+
+      "chattiness": "0.7",
+      "friendliness": "0",
+      "pain": "-0.5",
+      "exaggeration": "0",
+
+      "pre-existing_conditions": [
+        {
+          "content": "diabetes",
+          "transparency": "0.9",
+          "importance": "1"
+        }
+      ],
+      "medication": [
+        {
+          "content": "insuline",
+          "transparency": "0.8",
+          "importance": "1"
+        }
+      ],
+
+      "illness": "hypoglycemic",
+      "information": [
+        {
+          "content": "passed out",
+          "transparency": "1",
+          "importance": "1"
+        },
+        {
+          "content": "felt dizzy before passing out",
+          "transparency": "0.9",
+          "importance": "1"
+        },
+        {
+          "content": "took his medicine (injected insuline)",
+          "transparency": "0.9",
+          "importance": "1"
+        },
+        {
+          "content": "passed out during sports (soccer)",
+          "transparency": "0.7",
+          "importance": "1"
+        },
+        {
+          "content": "did not eat breakfast before passing out",
+          "transparency": "0.3",
+          "importance": "1"
+        }
+      ]
     }
   ]
 }

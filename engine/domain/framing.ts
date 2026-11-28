@@ -227,6 +227,10 @@ function within(a: Vec3, b: Vec3, view: FrameView, shift: number, zoom: number) 
   )
 }
 
+export function onShot(glide: CameraGlide, target: FrameTarget, view: FrameView): boolean {
+  return within(glide.pose, target.pose, view, FRAME_MOTION.driftShift, FRAME_MOTION.driftZoom)
+}
+
 function approach(from: Vec3, to: Vec3, share: number): Vec3 {
   return {
     x: from.x + (to.x - from.x) * share,

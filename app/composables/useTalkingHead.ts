@@ -3,12 +3,19 @@ import workletUrl from '@met4citizen/headaudio/dist/headworklet.min.mjs?url'
 import type { HeadAudio } from '@met4citizen/headaudio/dist/headaudio.min.mjs'
 import type { TalkingHead, TalkingHeadAvatar } from '@met4citizen/talkinghead'
 import type { Ref } from 'vue'
-import { FRAME_HANDS, FRAME_PART_BONES, type FramePart } from '~engine/config/avatar'
-import { chooseFrame, type AvatarAttention, type AvatarCue } from '~engine/domain/avatar'
+import { FRAME_HANDS, FRAME_PART_BONES, MOVE_STAGING, type FramePart } from '~engine/config/avatar'
+import {
+  chooseFrame,
+  moveOrder,
+  readyToMove,
+  type AvatarAttention,
+  type AvatarCue,
+} from '~engine/domain/avatar'
 import { easeLimb, limbParts, limbSteps, type LimbStep } from '~engine/domain/limbs'
 import {
   NO_INSETS,
   frameTarget,
+  onShot,
   sameShot,
   stepCamera,
   type BonePositions,
@@ -78,10 +85,15 @@ export interface TalkingHeadSource {
   insets?: () => FrameInsets
 }
 
-type BodyTimer = 'face' | 'gaze' | 'head' | 'hands' | 'limbs' | 'wave' | 'path'
+type BodyTimer = 'face' | 'gaze' | 'head' | 'hands' | 'limbs' | 'wave' | 'path' | 'frame'
 
 interface PlannedStep extends LimbStep {
   template: PoseTemplate | null
+}
+
+interface StagedMove {
+  at: number
+  start: () => void
 }
 
 interface FramedBone {
@@ -113,6 +125,7 @@ export function useTalkingHead(host: Ref<HTMLElement | null>, source: TalkingHea
   let frame: AvatarFrame = 'bust'
   let shot: FrameShot | null = null
   let glide: CameraGlide | null = null
+  let arrived = true
   let insets: FrameInsets = NO_INSETS
   let rig = new Map<string, FramedBone>()
   let resizing: ResizeObserver | null = null
@@ -122,6 +135,9 @@ export function useTalkingHead(host: Ref<HTMLElement | null>, source: TalkingHea
   let waving: number | null = null
   let blender: PoseBlender | null = null
   let shownLimbs: LimbPoses = {}
+  let shownHands: AvatarHands = 'rest'
+  let staged: StagedMove | null = null
+  let resizedAt = Number.NEGATIVE_INFINITY
   let reach: BonePositions = {}
   let reachUntil = 0
   const timers = new Map<BodyTimer, number>()
@@ -170,6 +186,7 @@ export function useTalkingHead(host: Ref<HTMLElement | null>, source: TalkingHea
       source.onFrame?.(shot)
     }
     glide = stepCamera(glide, target, view, dt, still, planned())
+    arrived = onShot(glide, target, view)
     const { x, y, z } = glide.pose
     head.cameraClock = null
     head.camera.position.set(x, y, z)
@@ -177,9 +194,24 @@ export function useTalkingHead(host: Ref<HTMLElement | null>, source: TalkingHea
     head.controls.update()
   }
 
+  function begin() {
+    if (!staged) return
+    const now = performance.now()
+    const waiting = {
+      sinceStaged: now - staged.at,
+      sinceResize: now - resizedAt,
+      cameraOnShot: arrived,
+    }
+    if (!readyToMove(waiting)) return
+    const { start } = staged
+    staged = null
+    start()
+  }
+
   function update(dt: number) {
     moveMouth(dt)
     track(dt)
+    begin()
   }
 
   function later(timer: BodyTimer, ms: number, done: () => void) {
@@ -207,17 +239,26 @@ export function useTalkingHead(host: Ref<HTMLElement | null>, source: TalkingHea
     return { hands: briefHands ?? body.hands, limbs: { ...body.limbs, ...briefLimbs } }
   }
 
-  function reframe() {
+  function framing(): AvatarFrame {
     const body = source.body()
-    const { hands, limbs } = stance()
-    posed = limbParts(limbs)
-    frame = chooseFrame({ hands, face: focusFace ?? body.face, eyes: body.eyes, limbs })
+    return chooseFrame({
+      hands: shownHands,
+      face: focusFace ?? body.face,
+      eyes: body.eyes,
+      limbs: shownLimbs,
+    })
+  }
+
+  function reframe() {
+    if (timers.has('frame')) return
+    posed = limbParts(shownLimbs)
+    frame = framing()
   }
 
   function measure() {
     const el = host.value
     const covered = source.insets?.()
-    glide = null
+    resizedAt = performance.now()
     if (!el || !covered || el.clientWidth === 0 || el.clientHeight === 0) {
       insets = NO_INSETS
       return
@@ -300,10 +341,10 @@ export function useTalkingHead(host: Ref<HTMLElement | null>, source: TalkingHea
     }
   }
 
-  function aim(limbs: LimbPoses, steps: PlannedStep[]) {
+  function aim(limbs: LimbPoses, steps: PlannedStep[], leadMs: number) {
     const armature = head?.armature
     const last = steps.at(-1)?.template
-    reachUntil = performance.now() + steps.reduce((sum, step) => sum + step.ms, 0)
+    reachUntil = performance.now() + leadMs + steps.reduce((sum, step) => sum + step.ms, 0)
     reach = {}
     if (!armature || !last) return
     const names = limbParts(limbs).flatMap((part) => FRAME_PART_BONES[part].map(({ bone }) => bone))
@@ -334,15 +375,38 @@ export function useTalkingHead(host: Ref<HTMLElement | null>, source: TalkingHea
     if (!head) return
     stopWaving()
     cancel('path')
+    cancel('frame')
+    staged = null
     const { hands, limbs } = stance()
     const steps = limbSteps(shownLimbs, limbs).map((step) => ({
       ...step,
       template: template(hands, step.limbs),
     }))
+    const totalMs = steps.reduce((sum, step) => sum + step.ms, 0)
     shownLimbs = limbs
+    shownHands = hands
+    const order = moveOrder(frame, framing())
+    if (order === 'move_first') {
+      reach = {}
+      reachUntil = 0
+      move(hands, steps, 0)
+      later('frame', totalMs, reframe)
+      return
+    }
     reframe()
-    aim(limbs, steps)
-    move(hands, steps, 0)
+    if (order === 'together') {
+      aim(limbs, steps, 0)
+      move(hands, steps, 0)
+      return
+    }
+    aim(limbs, steps, MOVE_STAGING.maxLeadMs)
+    staged = {
+      at: performance.now(),
+      start: () => {
+        reachUntil = performance.now() + totalMs
+        move(hands, steps, 0)
+      },
+    }
   }
 
   function hold(body: AvatarBody) {
@@ -555,6 +619,8 @@ export function useTalkingHead(host: Ref<HTMLElement | null>, source: TalkingHea
     lipsync = null
     blender = null
     shownLimbs = {}
+    shownHands = 'rest'
+    staged = null
     reach = {}
     reachUntil = 0
     head = null

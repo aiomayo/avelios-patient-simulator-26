@@ -4,6 +4,7 @@ import {
   CLOSE_UP_FACES,
   EXPRESSION_MOODS,
   FACE_LABELS,
+  FRAME_REACH,
   GAZE_LABELS,
   GAZE_LIMITS,
   HANDS_FRAMES,
@@ -11,6 +12,9 @@ import {
   HEAD_LABELS,
   HOLDABLE_FACES,
   HOLDABLE_HANDS,
+  MOVE_STAGING,
+  SPOTLIGHT_FRAMES,
+  SPOTLIGHT_TIMING,
 } from '../config/avatar'
 import type {
   AvatarBody,
@@ -203,6 +207,48 @@ export function chooseFrame(input: FrameInput): AvatarFrame {
   if (input.hands !== 'rest') return HANDS_FRAMES[input.hands]
   if (limbs.left_arm || limbs.right_arm) return 'raised'
   return input.eyes === 'closed' || CLOSE_UP_FACES.includes(input.face) ? 'face' : 'bust'
+}
+
+export function spotlights(frame: AvatarFrame): boolean {
+  return SPOTLIGHT_FRAMES.includes(frame)
+}
+
+export interface SpotlightInput {
+  on: boolean
+  wanted: boolean
+  onSince: number
+  now: number
+}
+
+export function spotlightWait(input: SpotlightInput): number | null {
+  if (input.on === input.wanted) return null
+  if (input.wanted) return 0
+  const held = input.onSince + SPOTLIGHT_TIMING.minMs - input.now
+  return Math.max(SPOTLIGHT_TIMING.lingerMs, held)
+}
+
+export type MoveOrder = 'frame_first' | 'move_first' | 'together'
+
+export function moveOrder(from: AvatarFrame, to: AvatarFrame): MoveOrder {
+  const change = FRAME_REACH[to] - FRAME_REACH[from]
+  if (change > 0) return 'frame_first'
+  if (change < 0) return 'move_first'
+  return 'together'
+}
+
+export interface StagingInput {
+  sinceStaged: number
+  sinceResize: number
+  cameraOnShot: boolean
+}
+
+export function readyToMove(input: StagingInput): boolean {
+  if (input.sinceStaged >= MOVE_STAGING.maxLeadMs) return true
+  return (
+    input.sinceStaged >= MOVE_STAGING.minLeadMs &&
+    input.sinceResize >= MOVE_STAGING.quietMs &&
+    input.cameraOnShot
+  )
 }
 
 function yours(phrase: string): string {

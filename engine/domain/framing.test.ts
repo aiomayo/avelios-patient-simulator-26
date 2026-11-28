@@ -6,6 +6,7 @@ import {
   frameTarget,
   framedParts,
   keepsInView,
+  onShot,
   sameShot,
   stepCamera,
   type BonePositions,
@@ -169,6 +170,31 @@ describe('sameShot', () => {
       true,
     )
     expect(sameShot({ ...shot, parts: ['head'] }, { ...shot, parts: [...shot.parts] })).toBe(false)
+  })
+})
+
+describe('onShot', () => {
+  const view: FrameView = { fov: 10, aspect: 0.67, insets: NO_INSETS }
+  const bust = frameTarget('bust', handsUp, view)!
+  const raised = frameTarget('raised', handsUp, view)!
+
+  it('is on the shot once the camera reached the new framing', () => {
+    expect(onShot(stepCamera(null, raised, view, 16), raised, view)).toBe(true)
+  })
+
+  it('is not on the shot while the camera is still far from it', () => {
+    expect(onShot(stepCamera(null, bust, view, 16), raised, view)).toBe(false)
+  })
+
+  it('is on the shot before the camera fully comes to rest', () => {
+    let glide = stepCamera(null, bust, view, 16)
+    let frames = 0
+    while (!onShot(glide, raised, view) && frames < 600) {
+      glide = stepCamera(glide, raised, view, 16, false, true)
+      frames += 1
+    }
+    expect(onShot(glide, raised, view)).toBe(true)
+    expect(glide.motion).not.toBe('rest')
   })
 })
 

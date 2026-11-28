@@ -34,12 +34,20 @@ function track() {
   pinned = el.scrollHeight - el.scrollTop - el.clientHeight < PIN_THRESHOLD
 }
 
-watch(
-  () => props.entries,
-  () => {
-    const el = scroller.value
-    if (el && pinned) el.scrollTop = el.scrollHeight
-  },
-  { flush: 'post' },
-)
+function stick() {
+  const el = scroller.value
+  if (el && pinned) el.scrollTop = el.scrollHeight
+}
+
+watch(() => props.entries, stick, { flush: 'post' })
+
+let resizing: ResizeObserver | null = null
+
+onMounted(() => {
+  if (!scroller.value) return
+  resizing = new ResizeObserver(stick)
+  resizing.observe(scroller.value)
+})
+
+onBeforeUnmount(() => resizing?.disconnect())
 </script>

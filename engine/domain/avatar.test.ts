@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { BODY_MOMENT_SECONDS, GAZE_LIMITS } from '~engine/config/avatar'
+import {
+  BODY_MOMENT_SECONDS,
+  GAZE_LIMITS,
+  MOVE_STAGING,
+  SPOTLIGHT_TIMING,
+} from '~engine/config/avatar'
 import {
   chooseFrame,
   avatarCue,
@@ -8,6 +13,10 @@ import {
   initialBody,
   moodFromExpression,
   moveBody,
+  moveOrder,
+  readyToMove,
+  spotlightWait,
+  spotlights,
 } from '~engine/domain/avatar'
 import {
   AVATAR_FACES,
@@ -367,5 +376,91 @@ describe('chooseFrame', () => {
     expect(chooseFrame({ ...still, eyes: 'closed' })).toBe('face')
     expect(chooseFrame({ ...still, face: 'wink' })).toBe('face')
     expect(chooseFrame({ ...still, face: 'smile' })).toBe('bust')
+  })
+})
+
+describe('spotlights', () => {
+  it('widens the stage for raised arms, shrugs and legs', () => {
+    expect(spotlights('raised')).toBe(true)
+    expect(spotlights('waist')).toBe(true)
+    expect(spotlights('full')).toBe(true)
+  })
+
+  it('keeps the stage small for the face, bust and chest', () => {
+    expect(spotlights('face')).toBe(false)
+    expect(spotlights('bust')).toBe(false)
+    expect(spotlights('chest')).toBe(false)
+  })
+})
+
+describe('spotlightWait', () => {
+  it('does nothing when the stage already matches', () => {
+    expect(spotlightWait({ on: true, wanted: true, onSince: 0, now: 50 })).toBeNull()
+    expect(spotlightWait({ on: false, wanted: false, onSince: 0, now: 50 })).toBeNull()
+  })
+
+  it('grows at once', () => {
+    expect(spotlightWait({ on: false, wanted: true, onSince: 0, now: 50 })).toBe(0)
+  })
+
+  it('lingers before shrinking so a lowered arm stays in view', () => {
+    const now = 10_000
+    expect(spotlightWait({ on: true, wanted: false, onSince: 0, now })).toBe(
+      SPOTLIGHT_TIMING.lingerMs,
+    )
+  })
+
+  it('stays grown for the minimum time after a brief move', () => {
+    expect(spotlightWait({ on: true, wanted: false, onSince: 1000, now: 1200 })).toBe(
+      Math.max(SPOTLIGHT_TIMING.lingerMs, SPOTLIGHT_TIMING.minMs - 200),
+    )
+  })
+})
+
+describe('moveOrder', () => {
+  it('widens the frame before the body moves', () => {
+    expect(moveOrder('bust', 'raised')).toBe('frame_first')
+    expect(moveOrder('raised', 'full')).toBe('frame_first')
+    expect(moveOrder('face', 'chest')).toBe('frame_first')
+  })
+
+  it('finishes the move before the frame tightens', () => {
+    expect(moveOrder('raised', 'bust')).toBe('move_first')
+    expect(moveOrder('full', 'waist')).toBe('move_first')
+  })
+
+  it('moves and frames together when the reach stays the same', () => {
+    expect(moveOrder('bust', 'bust')).toBe('together')
+    expect(moveOrder('raised', 'waist')).toBe('together')
+  })
+})
+
+describe('readyToMove', () => {
+  const settled = {
+    sinceStaged: MOVE_STAGING.minLeadMs,
+    sinceResize: MOVE_STAGING.quietMs,
+    cameraOnShot: true,
+  }
+
+  it('starts once the stage stopped resizing and the camera rests', () => {
+    expect(readyToMove(settled)).toBe(true)
+  })
+
+  it('waits for the stage to start resizing', () => {
+    expect(readyToMove({ ...settled, sinceStaged: MOVE_STAGING.minLeadMs - 1 })).toBe(false)
+  })
+
+  it('waits while the stage is still resizing', () => {
+    expect(readyToMove({ ...settled, sinceResize: 0 })).toBe(false)
+  })
+
+  it('waits while the camera is still far from the new shot', () => {
+    expect(readyToMove({ ...settled, cameraOnShot: false })).toBe(false)
+  })
+
+  it('gives up waiting after the longest lead', () => {
+    expect(
+      readyToMove({ sinceStaged: MOVE_STAGING.maxLeadMs, sinceResize: 0, cameraOnShot: false }),
+    ).toBe(true)
   })
 })

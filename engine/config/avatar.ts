@@ -276,6 +276,21 @@ export const HANDS_FRAMES: Record<AvatarHands, AvatarFrame> = {
   pray: 'chest',
 }
 
+export const SPOTLIGHT_FRAMES: readonly AvatarFrame[] = ['raised', 'waist', 'full']
+
+export const SPOTLIGHT_TIMING = { lingerMs: 600, minMs: 2400 } as const
+
+export const FRAME_REACH: Record<AvatarFrame, number> = {
+  face: 0,
+  bust: 1,
+  chest: 2,
+  raised: 3,
+  waist: 3,
+  full: 4,
+}
+
+export const MOVE_STAGING = { minLeadMs: 250, quietMs: 150, maxLeadMs: 1800 } as const
+
 export const CLOSE_UP_FACES: readonly AvatarFace[] = ['wink', 'eye_roll', 'cry']
 
 export const HOLDABLE_FACES: readonly AvatarFace[] = [

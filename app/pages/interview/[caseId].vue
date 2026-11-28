@@ -28,9 +28,10 @@
 
   <div
     v-else
-    class="mx-auto grid h-dvh max-w-7xl grid-rows-[auto_minmax(0,1fr)] gap-5 px-5 pt-24 pb-28 sm:px-8 lg:grid-cols-[minmax(20rem,25rem)_minmax(0,1fr)] lg:grid-rows-1"
+    class="mx-auto flex h-dvh max-w-7xl flex-col gap-5 px-5 pt-24 pb-28 sm:px-8 lg:flex-row"
   >
     <PatientPresence
+      class="presence-column shrink-0"
       :patient="patient"
       :readings="store.readings"
       :phase="store.phase"
@@ -42,8 +43,10 @@
       :student-speaking="store.studentSpeaking && !store.muted"
       :patient-level="driver.patientLevel"
       :student-level="driver.studentLevel"
+      :spotlight="spotlight"
+      @frame="frame = $event"
     />
-    <TranscriptStream :entries="store.entries">
+    <TranscriptStream class="min-h-0 min-w-0 flex-1" :entries="store.entries">
       <template #empty>
         <div class="max-w-sm">
           <p class="text-sm leading-relaxed text-muted">{{ emptyBody }}</p>
@@ -86,6 +89,8 @@
 </template>
 
 <script setup lang="ts">
+import type { AvatarFrame } from '~engine/schemas/avatar'
+
 const FAILURE_COPY: Record<InterviewFailureKind, { title: string; hint?: string }> = {
   'mic-denied': {
     title: 'Microphone blocked',
@@ -127,6 +132,8 @@ const confirming = ref(false)
 const kitOpen = ref(false)
 const { measure } = useInstruments(patient.id)
 const draft = ref('')
+const frame = ref<AvatarFrame>('bust')
+const spotlight = useSpotlight(frame)
 let sending = false
 const now = ref(Date.now())
 const waitingSince = ref<number | null>(null)
@@ -227,6 +234,17 @@ useHead({ title: patient.name })
 </script>
 
 <style scoped>
+@media (min-width: 64rem) {
+  .presence-column {
+    flex-basis: 25rem;
+    transition: flex-basis 0.7s var(--ease-glide);
+  }
+
+  .presence-column.spotlight {
+    flex-basis: 60%;
+  }
+}
+
 .debug-enter-active,
 .debug-leave-active {
   transition:
@@ -241,6 +259,7 @@ useHead({ title: patient.name })
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .presence-column,
   .debug-enter-active,
   .debug-leave-active {
     transition: none;

@@ -15,7 +15,7 @@
 
 <script setup lang="ts">
 import type { AvatarCue } from '~engine/domain/avatar'
-import type { AvatarBody, AvatarMood } from '~engine/schemas/avatar'
+import type { AvatarBody, AvatarFrame, AvatarMood } from '~engine/schemas/avatar'
 import type { CaseSummary } from '~engine/schemas/case'
 
 const props = defineProps<{
@@ -27,6 +27,8 @@ const props = defineProps<{
   body: AvatarBody
   moments: PatientMoment[]
 }>()
+
+const emit = defineEmits<{ frame: [frame: AvatarFrame] }>()
 
 const STAGE_EDGE_PX = 12
 
@@ -59,6 +61,7 @@ const { status, progress } = useTalkingHead(host, {
   onIdle: (motion) => debug.apply({ kind: 'idle', motion }),
   onFrame: (shot) => {
     debug.frame = shot
+    emit('frame', shot.frame)
   },
   insets,
 })

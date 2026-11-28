@@ -107,15 +107,22 @@ function mean(values: number[]) {
   return values.reduce((sum, value) => sum + value, 0) / values.length
 }
 
-export function framedParts(frame: AvatarFrame, bones: BonePositions): FramePart[] {
+export function framedParts(
+  frame: AvatarFrame,
+  bones: BonePositions,
+  posed: readonly FramePart[] = [],
+): FramePart[] {
   const fit = FRAME_FITS[frame]
   const parts = [...fit.parts]
-  if (!fit.hands) return parts
-  for (const { part, hand, elbow } of FRAME_HANDS) {
-    const wrist = bones[hand]
-    const joint = bones[elbow]
-    if (wrist && joint && wrist.y > joint.y - HAND_IN_USE_DROP) parts.push(part)
+  if (fit.hands) {
+    for (const { part, arm, hand, elbow } of FRAME_HANDS) {
+      if (posed.includes(arm)) continue
+      const wrist = bones[hand]
+      const joint = bones[elbow]
+      if (wrist && joint && wrist.y > joint.y - HAND_IN_USE_DROP) parts.push(part)
+    }
   }
+  for (const part of posed) if (!parts.includes(part)) parts.push(part)
   return parts
 }
 
@@ -189,8 +196,9 @@ export function frameTarget(
   frame: AvatarFrame,
   bones: BonePositions,
   view: FrameView,
+  posed: readonly FramePart[] = [],
 ): FrameTarget | null {
-  const parts = framedParts(frame, bones)
+  const parts = framedParts(frame, bones, posed)
   const points = framePoints(parts, bones)
   const head = framePoints(['head'], bones)
   const { pad } = FRAME_FITS[frame]

@@ -1,5 +1,5 @@
 import { DEBUG_MAX_ERRORS, DEBUG_MAX_MOVES, DEBUG_MAX_TURNS } from '../config/debug'
-import type { AvatarBody, BodyCommand, BodyMoment } from '../schemas/avatar'
+import type { AvatarBody, BodyCommand, BodyMoment, LimbCommand } from '../schemas/avatar'
 import type { PatientCase } from '../schemas/case'
 import {
   DEBUG_IDLE_MOTIONS,
@@ -12,6 +12,7 @@ import {
   type DebugSttStats,
   type DebugTurn,
 } from '../schemas/debug'
+import { describeLimbs } from './limbs'
 import type { VoiceConfig } from './voice'
 
 export type DebugSegmentKey = 'turnEnd' | 'llm' | 'tts'
@@ -263,12 +264,23 @@ export function summarizeTurns(turns: DebugTurn[]): DebugSummary {
 
 const COMMAND_PARTS = ['mood', 'face', 'eyes', 'gaze', 'head', 'hands'] as const
 
+function describeLimbCommand(limb: LimbCommand): string {
+  const direction = limb.direction && limb.direction !== 'front' ? ` ${limb.direction}` : ''
+  const parts = [`${limb.limb.replaceAll('_', ' ')} ${limb.raise}°${direction}`]
+  if (limb.bend) parts.push(`bend ${limb.bend}°`)
+  if (limb.palm) parts.push(`palm ${limb.palm}`)
+  if (limb.hand) parts.push(`hand ${limb.hand.replaceAll('_', ' ')}`)
+  return parts.join(', ')
+}
+
 export function describeBodyCommand(command: BodyCommand): string[] {
   const parts = COMMAND_PARTS.flatMap((part) => {
     const value = command[part]
     return value ? [`${part} ${value.replaceAll('_', ' ')}`] : []
   })
+  if (command.limbs) parts.push(...command.limbs.map(describeLimbCommand))
   if (command.hold) parts.push('held')
+  else if (command.seconds !== undefined) parts.push(`${command.seconds} s`)
   return parts
 }
 
@@ -285,10 +297,10 @@ export function describeMoveOutcome(body: AvatarBody, moment: BodyMoment | null)
   for (const part of HELD_PARTS) {
     if (body[part] !== RESTING[part]) Object.assign(held, { [part]: body[part] })
   }
-  const now = `Holds ${describeBodyCommand(held).join(', ')}`
+  const now = `Holds ${[...describeBodyCommand(held), ...describeLimbs(body.limbs)].join(', ')}`
   if (!moment) return now
-  const { seconds, ...brief } = moment
-  const parts = describeBodyCommand(brief)
+  const { seconds, limbs, ...brief } = moment
+  const parts = [...describeBodyCommand(brief), ...describeLimbs(limbs ?? {})]
   if (parts.length === 0) return now
   return `For ${seconds} s: ${parts.join(', ')}. ${now}`
 }

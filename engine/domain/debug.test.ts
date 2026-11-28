@@ -353,6 +353,18 @@ describe('describeBodyCommand', () => {
   it('returns nothing for an empty command', () => {
     expect(describeBodyCommand({})).toEqual([])
   })
+
+  it('lists limb poses and how long a brief move lasts', () => {
+    expect(
+      describeBodyCommand({
+        limbs: [
+          { limb: 'both_arms', raise: 90, palm: 'down' },
+          { limb: 'right_leg', raise: 45, direction: 'side', bend: 30 },
+        ],
+        seconds: 10,
+      }),
+    ).toEqual(['both arms 90°, palm down', 'right leg 45° side, bend 30°', '10 s'])
+  })
 })
 
 describe('describeMoveOutcome', () => {
@@ -370,5 +382,16 @@ describe('describeMoveOutcome', () => {
       hold: true,
     })
     expect(describeMoveOutcome(body, moment)).toBe('Holds mood happy, face smile, hands show')
+  })
+
+  it('names held and brief limb poses', () => {
+    const held = moveBody(initialBody('neutral'), {
+      limbs: [{ limb: 'both_arms', raise: 90 }],
+      hold: true,
+    }).body
+    const { body, moment } = moveBody(held, { limbs: [{ limb: 'left_leg', raise: 30 }] })
+    expect(describeMoveOutcome(body, moment)).toBe(
+      'For 3 s: left leg lifted 30° to the front. Holds mood neutral, both arms raised 90° to the front',
+    )
   })
 })

@@ -18,6 +18,7 @@ export const DEBUG_FRAMES: Record<AvatarFrame, string> = {
   chest: 'Chest and hands',
   raised: 'Pulled back for raised hands',
   waist: 'Down to the waist',
+  full: 'Whole body for a lifted leg',
 }
 
 export const DEBUG_FRAME_PARTS: Record<FramePart, string> = {
@@ -25,6 +26,10 @@ export const DEBUG_FRAME_PARTS: Record<FramePart, string> = {
   shoulders: 'shoulders',
   left_hand: 'left hand',
   right_hand: 'right hand',
+  left_arm: 'left arm',
+  right_arm: 'right arm',
+  left_leg: 'left leg',
+  right_leg: 'right leg',
 }
 
 export const DEBUG_IDLE: Record<DebugIdleMotion, { label: string; hint: string }> = {

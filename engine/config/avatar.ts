@@ -5,6 +5,10 @@ import type {
   AvatarHands,
   AvatarHeadMove,
   AvatarMood,
+  LimbDirection,
+  LimbHand,
+  LimbPalm,
+  LimbSide,
 } from '../schemas/avatar'
 
 export const EXPRESSION_MOODS: Record<string, AvatarMood> = {
@@ -69,14 +73,93 @@ export const GAZE_LIMITS = {
 export const BODY_TOOL_NAME = 'move_body'
 
 export const BODY_TOOL_DESCRIPTION =
-  'Move your face and body. The student sees your face and upper body. ' +
-  'Call this whenever the student asks you to do something physical, such as smile, close or open your eyes, look somewhere, nod, or show your hands, ' +
-  'and in the same reply say your words. Set only the parts that change. ' +
+  'Move your face and body. The student sees your face and upper body, and the view widens to keep your arms and legs in sight when you move them. ' +
+  'Call this whenever the student asks you to do something physical, such as smile, close or open your eyes, look somewhere, nod, show your hands, or lift, stretch or bend an arm or leg, ' +
+  'and in the same reply say your words. Put everything one request asks for into a single call: "lift both arms" is one limbs entry with both_arms, ' +
+  '"hold your arms straight out in front of you, palms up" is both_arms with raise 90, direction front and palm up. Set only the parts that change. ' +
+  'For examination positions the student wants you to keep, such as a drift test or a range of motion test, set hold to true and keep it until they let you relax. ' +
   'The result tells you what your body looks like now.'
 
 export const BODY_MOMENT_SECONDS = 3
 
-export type FramePart = 'head' | 'shoulders' | 'left_hand' | 'right_hand'
+export const BODY_MOMENT_LIMITS = { min: 1, max: 30 } as const
+
+export type LimbKind = 'arm' | 'leg'
+
+export interface LimbLimit {
+  raise: Record<LimbDirection, number>
+  bend: number
+}
+
+export const LIMB_LIMITS: Record<LimbKind, LimbLimit> = {
+  arm: { raise: { front: 180, diagonal: 180, side: 180, across: 130, back: 60 }, bend: 150 },
+  leg: { raise: { front: 120, diagonal: 90, side: 45, across: 30, back: 30 }, bend: 140 },
+}
+
+export const LIMB_DIRECTION_DEGREES: Record<LimbDirection, number> = {
+  front: 0,
+  diagonal: 45,
+  side: 90,
+  across: -40,
+  back: 180,
+}
+
+export const LIMB_KINDS: Record<LimbSide, LimbKind> = {
+  left_arm: 'arm',
+  right_arm: 'arm',
+  left_leg: 'leg',
+  right_leg: 'leg',
+}
+
+export const LIMB_LABELS: Record<LimbSide, string> = {
+  left_arm: 'left arm',
+  right_arm: 'right arm',
+  left_leg: 'left leg',
+  right_leg: 'right leg',
+}
+
+export const LIMB_PAIRS = [
+  { pair: 'both arms', sides: ['left_arm', 'right_arm'] },
+  { pair: 'both legs', sides: ['left_leg', 'right_leg'] },
+] as const
+
+export const LIMB_DIRECTION_LABELS: Record<LimbDirection, string> = {
+  front: 'to the front',
+  diagonal: 'diagonally forward and out',
+  side: 'out to the side',
+  across: 'across your body',
+  back: 'backwards',
+}
+
+export const LIMB_JOINT_LABELS: Record<LimbKind, { one: string; both: string }> = {
+  arm: { one: 'elbow', both: 'elbows' },
+  leg: { one: 'knee', both: 'knees' },
+}
+
+export const LIMB_HAND_LABELS: Record<LimbHand, { one: string; both: string } | null> = {
+  relaxed: null,
+  open: { one: 'hand open', both: 'hands open' },
+  fist: { one: 'hand in a fist', both: 'hands in fists' },
+  point: { one: 'index finger pointing', both: 'index fingers pointing' },
+  thumbs_up: { one: 'thumb up', both: 'thumbs up' },
+}
+
+export const LIMB_PALM_LABELS: Record<LimbPalm, { one: string; both: string }> = {
+  down: { one: 'palm down', both: 'palms down' },
+  up: { one: 'palm up', both: 'palms up' },
+  inward: { one: 'palm facing inward', both: 'palms facing each other' },
+  forward: { one: 'palm facing forward', both: 'palms facing forward' },
+}
+
+export type FramePart =
+  | 'head'
+  | 'shoulders'
+  | 'left_hand'
+  | 'right_hand'
+  | 'left_arm'
+  | 'right_arm'
+  | 'left_leg'
+  | 'right_leg'
 
 export interface FrameBone {
   bone: string
@@ -102,11 +185,42 @@ export const FRAME_PART_BONES: Record<FramePart, readonly FrameBone[]> = {
     { bone: 'RightHandMiddle3', radius: 0.04 },
     { bone: 'RightHandIndex3', radius: 0.04 },
   ],
+  left_arm: [
+    { bone: 'LeftForeArm', radius: 0.07 },
+    { bone: 'LeftHand', radius: 0.07 },
+    { bone: 'LeftHandMiddle3', radius: 0.04 },
+    { bone: 'LeftHandIndex3', radius: 0.04 },
+  ],
+  right_arm: [
+    { bone: 'RightForeArm', radius: 0.07 },
+    { bone: 'RightHand', radius: 0.07 },
+    { bone: 'RightHandMiddle3', radius: 0.04 },
+    { bone: 'RightHandIndex3', radius: 0.04 },
+  ],
+  left_leg: [
+    { bone: 'LeftUpLeg', radius: 0.1 },
+    { bone: 'LeftLeg', radius: 0.08 },
+    { bone: 'LeftFoot', radius: 0.07 },
+    { bone: 'LeftToeBase', radius: 0.06 },
+  ],
+  right_leg: [
+    { bone: 'RightUpLeg', radius: 0.1 },
+    { bone: 'RightLeg', radius: 0.08 },
+    { bone: 'RightFoot', radius: 0.07 },
+    { bone: 'RightToeBase', radius: 0.06 },
+  ],
+}
+
+export const LIMB_FRAME_PARTS: Record<LimbSide, FramePart> = {
+  left_arm: 'left_arm',
+  right_arm: 'right_arm',
+  left_leg: 'left_leg',
+  right_leg: 'right_leg',
 }
 
 export const FRAME_HANDS = [
-  { part: 'left_hand', hand: 'LeftHand', elbow: 'LeftForeArm' },
-  { part: 'right_hand', hand: 'RightHand', elbow: 'RightForeArm' },
+  { part: 'left_hand', arm: 'left_arm', hand: 'LeftHand', elbow: 'LeftForeArm' },
+  { part: 'right_hand', arm: 'right_arm', hand: 'RightHand', elbow: 'RightForeArm' },
 ] as const
 
 export const HAND_IN_USE_DROP = 0.12
@@ -123,6 +237,7 @@ export const FRAME_FITS: Record<AvatarFrame, FrameFit> = {
   chest: { parts: ['head', 'shoulders'], hands: true, pad: 0.06 },
   raised: { parts: ['head', 'shoulders'], hands: true, pad: 0.06 },
   waist: { parts: ['head', 'shoulders'], hands: true, pad: 0.06 },
+  full: { parts: ['head', 'shoulders', 'left_leg', 'right_leg'], hands: true, pad: 0.05 },
 }
 
 export const FRAME_MOTION = {
@@ -136,7 +251,7 @@ export const FRAME_MOTION = {
   settleShift: 0.004,
   settleZoom: 0.004,
   nearest: 2,
-  farthest: 20,
+  farthest: 26,
 } as const
 
 export const HANDS_FRAMES: Record<AvatarHands, AvatarFrame> = {
@@ -219,9 +334,9 @@ export const HEAD_LABELS: Record<AvatarHeadMove, string> = {
 }
 
 export const BODY_RULE =
-  'The student can see your face and upper body. ' +
-  `Whenever the student asks you to do something physical, such as smile, close or open your eyes, look somewhere, nod, or show your hands, call the ${BODY_TOOL_NAME} tool and say your words in the same reply. ` +
-  'Never only say that you are doing it. ' +
+  'The student can see your face and upper body, and more of you when you move your arms or legs. ' +
+  `Whenever the student asks you to do something physical, such as smile, close or open your eyes, look somewhere, nod, show your hands, or move an arm or leg, call the ${BODY_TOOL_NAME} tool and say your words in the same reply. ` +
+  'Never only say that you are doing it. Put everything one request asks for into the same call. ' +
   'On your own, use it rarely and only when the patient would really react, for example wincing at sudden pain. ' +
-  'Held things stay until you change them: if you closed your eyes, they stay closed until you open them, and you open them as soon as the student says so. ' +
-  `The ${BODY_TOOL_NAME} result tells you what your body looks like now. Never describe your movements in words.`
+  'Held things stay until you change them: if you closed your eyes, they stay closed until you open them, and you open them as soon as the student says so. The same goes for arms and legs you hold up. ' +
+  `The ${BODY_TOOL_NAME} result tells you what your body looks like now, including anything you could not do. Never describe your movements in words.`

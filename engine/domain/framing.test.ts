@@ -94,6 +94,26 @@ describe('framedParts', () => {
     const oneUp = { ...handsUp, RightHand: standing.RightHand }
     expect(framedParts('raised', oneUp)).toEqual(['head', 'shoulders', 'left_hand'])
   })
+
+  it('always keeps posed limbs, even an arm held below the elbow', () => {
+    expect(framedParts('raised', standing, ['right_arm'])).toEqual([
+      'head',
+      'shoulders',
+      'right_arm',
+    ])
+    expect(framedParts('raised', handsUp, ['left_arm'])).toEqual([
+      'head',
+      'shoulders',
+      'right_hand',
+      'left_arm',
+    ])
+    expect(framedParts('full', standing, ['left_leg'])).toEqual([
+      'head',
+      'shoulders',
+      'left_leg',
+      'right_leg',
+    ])
+  })
 })
 
 describe('frameTarget', () => {
@@ -111,6 +131,25 @@ describe('frameTarget', () => {
     expect(frameTarget('face', standing, portrait)!.pose.z).toBeLessThan(
       frameTarget('bust', standing, portrait)!.pose.z,
     )
+  })
+
+  it('pulls back for the whole body and keeps a lifted foot in view', () => {
+    const legUp: BonePositions = {
+      ...standing,
+      LeftUpLeg: { x: 0.1, y: 0.95, z: 0 },
+      RightUpLeg: { x: -0.1, y: 0.95, z: 0 },
+      LeftLeg: { x: 0.1, y: 0.95, z: 0.45 },
+      RightLeg: { x: -0.1, y: 0.5, z: 0 },
+      LeftFoot: { x: 0.1, y: 0.95, z: 0.9 },
+      RightFoot: { x: -0.1, y: 0.08, z: 0 },
+      LeftToeBase: { x: 0.1, y: 1, z: 1.05 },
+      RightToeBase: { x: -0.1, y: 0.02, z: 0.12 },
+    }
+    const full = frameTarget('full', legUp, portrait, ['left_leg'])!
+    expect(full.pose.z).toBeGreaterThan(frameTarget('raised', legUp, portrait)!.pose.z)
+    expect(full.pose.z).toBeLessThan(FRAME_MOTION.farthest)
+    expect(keepsInView(full.pose, full.points, portrait)).toBe(true)
+    expect(full.shot.parts).toEqual(['head', 'shoulders', 'left_leg', 'right_leg'])
   })
 
   it('reports what it keeps in view', () => {

@@ -1,4 +1,5 @@
 import {
+  BODY_MOMENT_LIMITS,
   BODY_MOMENT_SECONDS,
   CLOSE_UP_FACES,
   EXPRESSION_MOODS,
@@ -20,7 +21,10 @@ import type {
   BodyCommand,
   BodyMoment,
   BodyMove,
+  LimbPoses,
+  LimbSide,
 } from '../schemas/avatar'
+import { describeLimbs, resolveLimbs } from './limbs'
 
 export type AvatarAttention = 'student' | 'away' | 'rest'
 
@@ -80,17 +84,36 @@ export function gazeToward(origin: Point, pointer: Point, reach: number): Gaze {
 }
 
 export function initialBody(mood: AvatarMood): AvatarBody {
-  return { mood, face: 'relaxed', eyes: 'open', gaze: 'student', hands: 'rest' }
+  return { mood, face: 'relaxed', eyes: 'open', gaze: 'student', hands: 'rest', limbs: {} }
 }
 
 export function describeInitialBody(body: AvatarBody): string {
   return `At the start: face ${FACE_LABELS[body.face]}; eyes ${body.eyes}; ${GAZE_LABELS[body.gaze]}; ${HANDS_LABELS[body.hands]}.`
 }
 
+const ARMS: readonly LimbSide[] = ['left_arm', 'right_arm']
+
+function without(limbs: LimbPoses, sides: readonly LimbSide[]): LimbPoses {
+  return Object.fromEntries(
+    Object.entries(limbs).filter(([side]) => !sides.includes(side as LimbSide)),
+  ) as LimbPoses
+}
+
+const OTHER_LEG: Partial<Record<LimbSide, LimbSide>> = {
+  left_leg: 'right_leg',
+  right_leg: 'left_leg',
+}
+
+function momentSeconds(seconds: number | undefined): number {
+  if (typeof seconds !== 'number' || !Number.isFinite(seconds)) return BODY_MOMENT_SECONDS
+  return Math.min(BODY_MOMENT_LIMITS.max, Math.max(BODY_MOMENT_LIMITS.min, seconds))
+}
+
 export function moveBody(body: AvatarBody, command: BodyCommand): BodyMove {
   const hold = command.hold === true
-  const next: AvatarBody = { ...body }
+  const next: AvatarBody = { ...body, limbs: { ...body.limbs } }
   const moment: Omit<BodyMoment, 'seconds'> = {}
+  const notes: string[] = []
 
   if (command.mood) next.mood = command.mood
   if (command.eyes) next.eyes = command.eyes
@@ -120,12 +143,42 @@ export function moveBody(body: AvatarBody, command: BodyCommand): BodyMove {
       next.hands = 'rest'
       moment.hands = command.hands
     }
+    if (command.hands === 'rest') next.limbs = without(next.limbs, ARMS)
   }
 
   if (command.head) moment.head = command.head
 
+  if (command.limbs) {
+    const resolved = resolveLimbs(command.limbs)
+    notes.push(...resolved.notes)
+    next.limbs = without(next.limbs, resolved.rested)
+    const brief: LimbPoses = {}
+    for (const [side, pose] of Object.entries(resolved.poses) as [
+      LimbSide,
+      LimbPoses[LimbSide],
+    ][]) {
+      const other = OTHER_LEG[side]
+      if (other && next.limbs[other]) {
+        next.limbs = without(next.limbs, [other])
+        notes.push(`You put your ${other.replace('_', ' ')} down to stand on it.`)
+      }
+      if (hold) next.limbs[side] = pose
+      else {
+        next.limbs = without(next.limbs, [side])
+        brief[side] = pose
+      }
+    }
+    if (!command.hands && ARMS.some((arm) => resolved.poses[arm])) next.hands = 'rest'
+    if (Object.keys(brief).length > 0) moment.limbs = brief
+  }
+
   const brief = Object.keys(moment).length > 0
-  return { body: next, moment: brief ? { ...moment, seconds: BODY_MOMENT_SECONDS } : null }
+  const move: BodyMove = {
+    body: next,
+    moment: brief ? { ...moment, seconds: momentSeconds(command.seconds) } : null,
+  }
+  if (notes.length > 0) move.notes = notes
+  return move
 }
 
 function momentParts(moment: BodyMoment): string[] {
@@ -141,23 +194,49 @@ export interface FrameInput {
   hands: AvatarHands
   face: AvatarFace
   eyes: AvatarBody['eyes']
+  limbs?: LimbPoses
 }
 
 export function chooseFrame(input: FrameInput): AvatarFrame {
+  const limbs = input.limbs ?? {}
+  if (limbs.left_leg || limbs.right_leg) return 'full'
   if (input.hands !== 'rest') return HANDS_FRAMES[input.hands]
+  if (limbs.left_arm || limbs.right_arm) return 'raised'
   return input.eyes === 'closed' || CLOSE_UP_FACES.includes(input.face) ? 'face' : 'bust'
 }
 
-export function describeBody(body: AvatarBody, moment: BodyMoment | null = null): string {
+function yours(phrase: string): string {
+  return phrase.startsWith('both') ? phrase : `your ${phrase}`
+}
+
+export function describeBody(
+  body: AvatarBody,
+  moment: BodyMoment | null = null,
+  notes: readonly string[] = [],
+): string {
+  const limbs = describeLimbs(body.limbs ?? {})
+  const armsPosed = ARMS.some((arm) => body.limbs?.[arm])
   const now = [
     `mood ${body.mood}`,
     `face ${FACE_LABELS[body.face]}`,
     `eyes ${body.eyes}`,
     GAZE_LABELS[body.gaze],
-    HANDS_LABELS[body.hands],
+    ...(body.hands === 'rest' && armsPosed ? [] : [HANDS_LABELS[body.hands]]),
+    ...limbs,
   ].join('; ')
-  const done = `Done. Your body now: ${now}.`
-  const brief = moment ? momentParts(moment) : []
-  if (!moment || brief.length === 0) return done
-  return `${done} For about ${moment.seconds} seconds you are also ${brief.join(', ')}, then you go back to that.`
+  const sentences = [`Done. Your body now: ${now}.`]
+  if (moment) {
+    const states = momentParts(moment)
+    const poses = describeLimbs(moment.limbs ?? {}).map(yours)
+    const clauses = [
+      ...(states.length > 0 ? [`you are also ${states.join(', ')}`] : []),
+      ...(poses.length > 0 ? [`you hold ${poses.join(', ')}`] : []),
+    ]
+    if (clauses.length > 0)
+      sentences.push(
+        `For about ${moment.seconds} seconds ${clauses.join(' and ')}, then you go back to that.`,
+      )
+  }
+  sentences.push(...notes)
+  return sentences.join(' ')
 }

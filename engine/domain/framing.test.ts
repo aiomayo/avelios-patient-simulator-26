@@ -1,0 +1,169 @@
+import { describe, expect, it } from 'vitest'
+import { FRAME_MOTION } from '~engine/config/avatar'
+import {
+  NO_INSETS,
+  fitCamera,
+  frameTarget,
+  framedParts,
+  keepsInView,
+  sameShot,
+  stepCamera,
+  type BonePositions,
+  type FramePoint,
+  type FrameView,
+} from '~engine/domain/framing'
+
+const square: FrameView = { fov: 10, aspect: 1, insets: NO_INSETS }
+const tan = Math.tan((5 * Math.PI) / 180)
+
+const standing: BonePositions = {
+  LeftEye: { x: 0.03, y: 1.6, z: 0.1 },
+  RightEye: { x: -0.03, y: 1.6, z: 0.1 },
+  LeftArm: { x: 0.18, y: 1.4, z: 0 },
+  RightArm: { x: -0.18, y: 1.4, z: 0 },
+  LeftForeArm: { x: 0.25, y: 1.15, z: 0 },
+  RightForeArm: { x: -0.25, y: 1.15, z: 0 },
+  LeftHand: { x: 0.27, y: 0.9, z: 0 },
+  RightHand: { x: -0.27, y: 0.9, z: 0 },
+}
+
+const handsUp: BonePositions = {
+  ...standing,
+  LeftHand: { x: 0.45, y: 1.6, z: 0.1 },
+  LeftHandMiddle3: { x: 0.47, y: 1.78, z: 0.1 },
+  RightHand: { x: -0.45, y: 1.6, z: 0.1 },
+  RightHandMiddle3: { x: -0.47, y: 1.78, z: 0.1 },
+}
+
+describe('fitCamera', () => {
+  it('backs off until the point fills the view exactly', () => {
+    const pose = fitCamera([{ x: 0, y: 1, z: 0, radius: 0.5 }], square, 0)
+    expect(pose?.z).toBeCloseTo(0.5 / tan)
+    expect(pose?.x).toBeCloseTo(0)
+    expect(pose?.y).toBeCloseTo(1)
+  })
+
+  it('backs off further when the stage is narrow and the points are wide', () => {
+    const points: FramePoint[] = [
+      { x: -0.5, y: 1, z: 0, radius: 0.05 },
+      { x: 0.5, y: 1, z: 0, radius: 0.05 },
+    ]
+    const wide = fitCamera(points, { ...square, aspect: 1.5 }, 0)
+    const tall = fitCamera(points, { ...square, aspect: 0.6 }, 0)
+    expect(tall!.z).toBeGreaterThan(wide!.z)
+    expect(keepsInView(tall!, points, { ...square, aspect: 0.6 })).toBe(true)
+  })
+
+  it('lifts the subject above a covered strip at the bottom', () => {
+    const points: FramePoint[] = [{ x: 0, y: 1, z: 0, radius: 0.3 }]
+    const view = { ...square, insets: { ...NO_INSETS, bottom: 0.25 } }
+    const pose = fitCamera(points, view, 0)
+    expect(pose!.y).toBeLessThan(1)
+    expect(keepsInView(pose!, points, view)).toBe(true)
+    expect(keepsInView({ ...pose!, y: 1 }, points, view)).toBe(false)
+  })
+
+  it('keeps the head centered when there is room across', () => {
+    const points: FramePoint[] = [
+      { x: 0, y: 1.6, z: 0, radius: 0.15 },
+      { x: 0.3, y: 1.2, z: 0, radius: 0.05 },
+    ]
+    expect(fitCamera(points, { ...square, aspect: 2 }, 0, 0)!.x).toBe(0)
+  })
+
+  it('gives up without points or with a broken view', () => {
+    expect(fitCamera([], square, 0)).toBeNull()
+    expect(fitCamera([{ x: 0, y: 0, z: 0, radius: 1 }], { ...square, aspect: 0 }, 0)).toBeNull()
+  })
+
+  it('ignores insets that would leave no room', () => {
+    const points: FramePoint[] = [{ x: 0, y: 1, z: 0, radius: 0.5 }]
+    const broken = { ...square, insets: { top: 0.5, right: 0, bottom: 0.5, left: 0 } }
+    expect(fitCamera(points, broken, 0)).toEqual(fitCamera(points, square, 0))
+  })
+})
+
+describe('framedParts', () => {
+  it('keeps hands out of a calm head and shoulders shot', () => {
+    expect(framedParts('bust', handsUp)).toEqual(['head', 'shoulders'])
+  })
+
+  it('adds only the hands that are in use', () => {
+    expect(framedParts('raised', standing)).toEqual(['head', 'shoulders'])
+    expect(framedParts('raised', handsUp)).toEqual(['head', 'shoulders', 'left_hand', 'right_hand'])
+    const oneUp = { ...handsUp, RightHand: standing.RightHand }
+    expect(framedParts('raised', oneUp)).toEqual(['head', 'shoulders', 'left_hand'])
+  })
+})
+
+describe('frameTarget', () => {
+  const portrait: FrameView = { fov: 10, aspect: 0.67, insets: { ...NO_INSETS, bottom: 0.15 } }
+
+  it('pulls back so both raised hands stay in view', () => {
+    const bust = frameTarget('bust', handsUp, portrait)!
+    const raised = frameTarget('raised', handsUp, portrait)!
+    expect(raised.pose.z).toBeGreaterThan(bust.pose.z)
+    expect(keepsInView(raised.pose, raised.points, portrait)).toBe(true)
+    expect(keepsInView(bust.pose, raised.points, portrait)).toBe(false)
+  })
+
+  it('moves in closer for the face than for head and shoulders', () => {
+    expect(frameTarget('face', standing, portrait)!.pose.z).toBeLessThan(
+      frameTarget('bust', standing, portrait)!.pose.z,
+    )
+  })
+
+  it('reports what it keeps in view', () => {
+    expect(frameTarget('raised', handsUp, portrait)!.shot).toEqual({
+      frame: 'raised',
+      parts: ['head', 'shoulders', 'left_hand', 'right_hand'],
+    })
+    expect(frameTarget('bust', {}, portrait)).toBeNull()
+  })
+})
+
+describe('sameShot', () => {
+  it('compares the frame and the parts it keeps', () => {
+    const shot = { frame: 'raised', parts: ['head', 'left_hand'] } as const
+    expect(sameShot(null, { ...shot, parts: [...shot.parts] })).toBe(false)
+    expect(sameShot({ ...shot, parts: [...shot.parts] }, { ...shot, parts: [...shot.parts] })).toBe(
+      true,
+    )
+    expect(sameShot({ ...shot, parts: ['head'] }, { ...shot, parts: [...shot.parts] })).toBe(false)
+  })
+})
+
+describe('stepCamera', () => {
+  const view: FrameView = { fov: 10, aspect: 0.67, insets: NO_INSETS }
+  const bust = frameTarget('bust', handsUp, view)!
+  const raised = frameTarget('raised', handsUp, view)!
+
+  it('starts on the target', () => {
+    expect(stepCamera(null, raised, view, 16).pose).toEqual(raised.pose)
+  })
+
+  it('catches up quickly when something leaves the frame', () => {
+    const start = stepCamera(null, bust, view, 16)
+    const next = stepCamera(start, raised, view, 16)
+    expect(next.motion).toBe('catch_up')
+    expect(next.pose.z).toBeGreaterThan(start.pose.z)
+    expect(next.pose.z).toBeLessThan(raised.pose.z)
+  })
+
+  it('waits before it moves back in, then glides', () => {
+    let glide = stepCamera(null, raised, view, 16)
+    glide = stepCamera(glide, bust, view, FRAME_MOTION.holdMs / 2)
+    expect(glide.motion).toBe('rest')
+    expect(glide.pose).toEqual(raised.pose)
+    glide = stepCamera(glide, bust, view, FRAME_MOTION.holdMs / 2)
+    expect(glide.motion).toBe('glide')
+    expect(glide.pose.z).toBeLessThan(raised.pose.z)
+    for (let frame = 0; frame < 300; frame += 1) glide = stepCamera(glide, bust, view, 16)
+    expect(glide).toMatchObject({ pose: bust.pose, motion: 'rest' })
+  })
+
+  it('cuts straight to the target when motion is reduced', () => {
+    const start = stepCamera(null, bust, view, 16)
+    expect(stepCamera(start, raised, view, 16, true).pose).toEqual(raised.pose)
+  })
+})

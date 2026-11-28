@@ -42,7 +42,7 @@ Patient data lives in `patients/patients.json` and is imported into SQLite with:
 pnpm db:seed
 ```
 
-The command creates the database directory, runs pending TypeORM migrations and upserts all
+The command creates the database directory, runs pending Drizzle migrations and upserts all
 patients. Their conditions, medication and other information are stored as related patient facts.
 Running the seed again is safe: seeded patients are updated and their facts are replaced without
 creating duplicates.
@@ -85,6 +85,8 @@ pnpm dev:setup    # only the setup step
 pnpm dev:web      # only the Nuxt dev server on http://localhost:3000
 pnpm dev:agent    # only the agent worker, in watch mode
 pnpm voice:mlx    # only the mlx-audio speech server
+pnpm db:generate  # generate a migration after changing the Drizzle schema
+pnpm db:migrate   # apply pending Drizzle migrations
 pnpm db:seed      # migrate SQLite and import patients/patients.json
 pnpm build        # production build into .output/
 pnpm test         # Vitest

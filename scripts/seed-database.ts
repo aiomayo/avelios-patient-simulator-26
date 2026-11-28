@@ -1,13 +1,15 @@
-import { getDataSource, resolveDatabasePath } from '../server/database/data-source'
+import { getDatabase, resolveDatabasePath } from '../server/database/client'
+import { migrateDatabase } from '../server/database/migrate'
 import { loadPatientSeed, seedPatients } from '../server/database/seed'
 
-const dataSource = await getDataSource()
+const database = await getDatabase()
 
 try {
-  const result = await seedPatients(dataSource, await loadPatientSeed())
+  migrateDatabase(database)
+  const result = seedPatients(database, await loadPatientSeed())
   console.log(
     `Seeded ${result.patients} patients and ${result.facts} facts into ${resolveDatabasePath()}`,
   )
 } finally {
-  await dataSource.destroy()
+  database.$client.close()
 }

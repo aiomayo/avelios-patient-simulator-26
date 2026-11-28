@@ -1,14 +1,14 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import type { DataSource } from 'typeorm'
-import { createAppDataSource } from './data-source'
-import { PatientFactEntity } from './entities/patient-fact'
-import { PatientEntity } from './entities/patient'
+import { count } from 'drizzle-orm'
+import { createAppDatabase, type AppDatabase } from './client'
+import { migrateDatabase } from './migrate'
+import { patientFacts, patients } from './schema'
 import { loadPatientSeed, seedPatients } from './seed'
 
-let dataSource: DataSource | undefined
+let database: AppDatabase | undefined
 
-afterEach(async () => {
-  if (dataSource?.isInitialized) await dataSource.destroy()
+afterEach(() => {
+  database?.$client.close()
 })
 
 describe('patient seed', () => {
@@ -26,14 +26,15 @@ describe('patient seed', () => {
   })
 
   it('seeds the database idempotently', async () => {
-    dataSource = await createAppDataSource(':memory:').initialize()
-    const patients = await loadPatientSeed()
+    database = createAppDatabase(':memory:')
+    migrateDatabase(database)
+    const patientSeed = await loadPatientSeed()
 
-    const first = await seedPatients(dataSource, patients)
-    const second = await seedPatients(dataSource, patients)
+    const first = seedPatients(database, patientSeed)
+    const second = seedPatients(database, patientSeed)
 
     expect(second).toEqual(first)
-    expect(await dataSource.getRepository(PatientEntity).count()).toBe(first.patients)
-    expect(await dataSource.getRepository(PatientFactEntity).count()).toBe(first.facts)
+    expect(database.select({ count: count() }).from(patients).get()?.count).toBe(first.patients)
+    expect(database.select({ count: count() }).from(patientFacts).get()?.count).toBe(first.facts)
   })
 })

@@ -1,6 +1,6 @@
-import type { DataSource } from 'typeorm'
-import { PatientFactEntity, type PatientFact } from './entities/patient-fact'
-import { PatientEntity, type Patient } from './entities/patient'
+import { asc, eq } from 'drizzle-orm'
+import type { AppDatabase } from './client'
+import { patientFacts, patients, type Patient, type PatientFact } from './schema'
 
 export interface PatientWithFacts extends Patient {
   facts: PatientFact[]
@@ -16,24 +16,28 @@ function attachFacts(patients: Patient[], facts: PatientFact[]): PatientWithFact
   return patients.map((patient) => ({ ...patient, facts: factsByPatient.get(patient.id) ?? [] }))
 }
 
-export async function listPatients(dataSource: DataSource): Promise<PatientWithFacts[]> {
-  const [patients, facts] = await Promise.all([
-    dataSource.getRepository(PatientEntity).find({ order: { lastName: 'ASC', firstName: 'ASC' } }),
-    dataSource
-      .getRepository(PatientFactEntity)
-      .find({ order: { patientId: 'ASC', kind: 'ASC', position: 'ASC' } }),
-  ])
-  return attachFacts(patients, facts)
+export function listPatients(database: AppDatabase): PatientWithFacts[] {
+  const patientRows = database
+    .select()
+    .from(patients)
+    .orderBy(asc(patients.lastName), asc(patients.firstName))
+    .all()
+  const facts = database
+    .select()
+    .from(patientFacts)
+    .orderBy(asc(patientFacts.patientId), asc(patientFacts.kind), asc(patientFacts.position))
+    .all()
+  return attachFacts(patientRows, facts)
 }
 
-export async function findPatient(
-  dataSource: DataSource,
-  id: string,
-): Promise<PatientWithFacts | undefined> {
-  const patient = await dataSource.getRepository(PatientEntity).findOneBy({ id })
+export function findPatient(database: AppDatabase, id: string): PatientWithFacts | undefined {
+  const patient = database.select().from(patients).where(eq(patients.id, id)).get()
   if (!patient) return undefined
-  const facts = await dataSource
-    .getRepository(PatientFactEntity)
-    .find({ where: { patientId: id }, order: { kind: 'ASC', position: 'ASC' } })
+  const facts = database
+    .select()
+    .from(patientFacts)
+    .where(eq(patientFacts.patientId, id))
+    .orderBy(asc(patientFacts.kind), asc(patientFacts.position))
+    .all()
   return { ...patient, facts }
 }

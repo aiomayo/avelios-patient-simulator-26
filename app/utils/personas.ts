@@ -50,3 +50,8 @@ export function copyCase(source: PatientCase): PatientCase {
 export function sameCase(a: PatientCase, b: PatientCase): boolean {
   return JSON.stringify(a) === JSON.stringify(b)
 }
+
+export function requestFailure(error: unknown, fallback: string): string {
+  const response = error as { data?: { message?: string }; statusMessage?: string }
+  return response.data?.message || response.statusMessage || fallback
+}

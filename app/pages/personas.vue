@@ -11,7 +11,28 @@
           add-label="Add"
           @update:model-value="select"
           @add="add"
-        />
+        >
+          <template #add>
+            <PersonaMagic
+              label="Write new patient files with AI"
+              action="Write files"
+              placeholder="Describe the patients you need, for example three cardiology cases for beginners"
+              :examples="ADD_EXAMPLES"
+              :run="magicAdd"
+            />
+          </template>
+          <template v-if="unsavedFresh.length > 1" #after>
+            <button
+              type="button"
+              class="save-all focus-ring"
+              :aria-disabled="saving"
+              @click="saveAll"
+            >
+              <UIcon name="i-lucide-save-all" class="size-4 shrink-0" />
+              <span>Save {{ unsavedFresh.length }} new files</span>
+            </button>
+          </template>
+        </ClipboardTabs>
       </template>
 
       <ClipboardSheet
@@ -20,6 +41,18 @@
         :title="draft.name.trim() || 'New patient'"
         :motion="motion"
       >
+        <template #aside>
+          <span class="sheet-magic">
+            <PersonaMagic
+              label="Edit this file with AI"
+              action="Edit file"
+              align="end"
+              placeholder="Say what to change, for example make him a smoker who plays it down"
+              :examples="EDIT_EXAMPLES"
+              :run="magicEdit"
+            />
+          </span>
+        </template>
         <form :id="formId" ref="form" class="file" novalidate @submit.prevent="save">
           <section
             v-for="part in SECTIONS"
@@ -66,7 +99,9 @@
 
 <script setup lang="ts">
 import { blankCase, caseIdFromName, caseIssues, tidyCase } from '~engine/domain/persona'
+import { applyPersonaEdit } from '~engine/domain/personaDraft'
 import type { PatientCase } from '~engine/schemas/case'
+import type { GeneratedPersonas, PersonaEdit } from '~engine/schemas/personaDraft'
 import { APP_NAME } from '~shared/constants'
 import type { SheetMotion } from '~/components/clipboard/Sheet.vue'
 import type { ClipboardTab } from '~/components/clipboard/Tabs.vue'
@@ -84,10 +119,24 @@ const SECTIONS = [
   { id: 'checklist', title: 'Checklist', component: PersonaSectionChecklist },
 ]
 
+const EDIT_EXAMPLES = [
+  'Fill in every empty field',
+  'Make the history harder to get',
+  'Rewrite the checklist for this case',
+  'Change the diagnosis to pneumonia',
+]
+
+const ADD_EXAMPLES = [
+  'One patient with chest pain for beginners',
+  'Three cardiology cases of rising difficulty',
+  'A teenager with asthma who hides that they smoke',
+]
+
 const INVALID_SELECTOR =
   '[aria-invalid="true"], [data-invalid] textarea, [data-invalid] .paper-action'
 
 const store = usePersonasStore()
+const toast = useToast()
 
 await callOnce('personas', () => store.load())
 
@@ -139,14 +188,19 @@ const tabs = computed<ClipboardTab[]>(() =>
   }),
 )
 
-const candidate = computed(() => {
-  if (!draft.value) return undefined
+function candidateFor(key: string): PatientCase | undefined {
+  const open = drafts.value[key]
+  if (!open) return undefined
   const taken = store.personas.map((persona) => persona.id)
-  const id = fresh.value ? caseIdFromName(draft.value.name, taken) : draft.value.id
-  return tidyCase({ ...draft.value, id })
-})
+  const id = freshKeys.value.includes(key) ? caseIdFromName(open.name, taken) : open.id
+  return tidyCase({ ...open, id })
+}
+
+const candidate = computed(() => candidateFor(selected.value))
 
 const issues = computed(() => (candidate.value ? caseIssues(candidate.value) : []))
+
+const unsavedFresh = computed(() => freshKeys.value.filter((key) => drafts.value[key]))
 
 const shownIssues = computed(() => (attempted.value.includes(selected.value) ? issues.value : []))
 
@@ -233,36 +287,141 @@ async function discard() {
   say('File discarded')
 }
 
+type SaveResult =
+  | { status: 'saved'; name: string }
+  | { status: 'invalid'; count: number }
+  | { status: 'failed' }
+
+function markAttempted(key: string) {
+  if (!attempted.value.includes(key)) attempted.value = [...attempted.value, key]
+}
+
+async function saveKey(key: string): Promise<SaveResult> {
+  const next = candidateFor(key)
+  if (!next) return { status: 'failed' }
+  const problems = caseIssues(next)
+  if (problems.length > 0) {
+    markAttempted(key)
+    return { status: 'invalid', count: problems.length }
+  }
+  try {
+    await store.save(next)
+  } catch {
+    return { status: 'failed' }
+  }
+  if (freshKeys.value.includes(key)) {
+    forget(key)
+    aliases.value[next.id] = key
+    if (selected.value === key) selected.value = next.id
+  }
+  attempted.value = attempted.value.filter((other) => other !== key)
+  drafts.value[next.id] = copyCase(next)
+  return { status: 'saved', name: next.name }
+}
+
 async function save() {
-  const key = selected.value
-  const next = candidate.value
-  if (!next || !dirty.value || saving.value) return
-  if (issues.value.length > 0) {
-    if (!attempted.value.includes(key)) attempted.value = [...attempted.value, key]
-    const count = issues.value.length
+  if (!candidate.value || !dirty.value || saving.value) return
+  saving.value = true
+  let result: SaveResult
+  try {
+    result = await saveKey(selected.value)
+  } finally {
+    saving.value = false
+  }
+  if (result.status === 'invalid') {
+    const count = result.count
     say(`Not saved. ${count} ${count === 1 ? 'entry needs' : 'entries need'} attention.`)
     await nextTick()
     focusInvalid()
     return
   }
-  saving.value = true
-  try {
-    await store.save(next)
-  } catch {
+  if (result.status === 'failed') {
     say('Not saved. The server could not store the file.')
     return
+  }
+  confirming.value = false
+  say(`${result.name} saved`)
+}
+
+async function saveAll() {
+  if (saving.value) return
+  saving.value = true
+  const pending: string[] = []
+  let stored = 0
+  let failed = 0
+  try {
+    for (const key of [...unsavedFresh.value]) {
+      const result = await saveKey(key)
+      if (result.status === 'saved') stored += 1
+      else if (result.status === 'invalid') pending.push(key)
+      else failed += 1
+    }
   } finally {
     saving.value = false
   }
-  if (fresh.value) {
-    forget(key)
-    aliases.value[next.id] = key
-    selected.value = next.id
-  }
-  attempted.value = attempted.value.filter((other) => other !== key)
-  drafts.value[next.id] = copyCase(next)
+  const parts = [`${stored} ${stored === 1 ? 'file' : 'files'} saved`]
+  if (pending.length > 0)
+    parts.push(`${pending.length} ${pending.length === 1 ? 'needs' : 'need'} attention`)
+  if (failed > 0) parts.push(`${failed} could not be stored`)
+  say(`${parts.join(', ')}.`)
   confirming.value = false
-  say(`${next.name} saved`)
+  const first = pending[0]
+  if (!first) return
+  if (first !== selected.value) select(first)
+  await nextTick()
+  focusInvalid()
+}
+
+async function magicEdit(instruction: string): Promise<string | undefined> {
+  const key = selected.value
+  const current = drafts.value[key]
+  if (!current) return undefined
+  let edit: PersonaEdit
+  try {
+    edit = await store.edit(instruction, current)
+  } catch (error) {
+    return requestFailure(error, 'The file could not be edited. Try again.')
+  }
+  const latest = drafts.value[key]
+  if (!latest) return undefined
+  const { next, changed } = applyPersonaEdit(latest, edit)
+  if (changed.length === 0) return edit.note || 'Nothing was changed. Try a more specific request.'
+  drafts.value[key] = next
+  toast.add({
+    title: `${next.name.trim() || 'New patient'} edited`,
+    description: edit.note || undefined,
+    icon: 'i-lucide-sparkles',
+  })
+  return undefined
+}
+
+async function magicAdd(instruction: string): Promise<string | undefined> {
+  let result: GeneratedPersonas
+  try {
+    result = await store.generate(instruction)
+  } catch (error) {
+    return requestFailure(error, 'The patient files could not be written. Try again.')
+  }
+  const created = result.personas.map((persona) => {
+    added += 1
+    const key = `new-${added}`
+    drafts.value[key] = persona
+    return key
+  })
+  freshKeys.value = [...freshKeys.value, ...created]
+  const firstKey = created[0]
+  if (firstKey) show(firstKey, 'slide-left')
+  const count = created.length
+  toast.add({
+    title: `${count} patient ${count === 1 ? 'file' : 'files'} written`,
+    description:
+      result.failed > 0
+        ? `${result.failed} could not be written. Check the new files before saving.`
+        : 'Check the new files before saving.',
+    icon: 'i-lucide-sparkles',
+  })
+  warmPortraits(result.personas.map((persona) => persona.avatar.model)).catch(() => undefined)
+  return undefined
 }
 
 async function reload() {
@@ -307,6 +466,33 @@ useHead({ title: `Patient files · ${APP_NAME}` })
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
+}
+
+.sheet-magic {
+  --magic-ink: var(--paper-print);
+  --magic-ink-strong: var(--paper-ink);
+  --magic-wash: var(--paper-shade);
+
+  display: contents;
+}
+
+.save-all {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.5rem;
+  height: 2.5rem;
+  padding-inline: 0.875rem;
+  border-radius: 9999px;
+  color: var(--ui-text-highlighted);
+  font-size: 0.875rem;
+  font-weight: 500;
+  box-shadow: inset 0 0 0 1px var(--glass-stroke);
+}
+
+.save-all[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: default;
 }
 
 .empty {

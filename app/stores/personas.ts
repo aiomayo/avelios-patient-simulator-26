@@ -1,4 +1,5 @@
 import type { PatientCase } from '~engine/schemas/case'
+import type { GeneratedPersonas, PersonaDraft, PersonaEdit } from '~engine/schemas/personaDraft'
 
 export const usePersonasStore = defineStore('personas', () => {
   const personas = ref<PatientCase[]>([])
@@ -28,5 +29,19 @@ export const usePersonasStore = defineStore('personas', () => {
     personas.value = personas.value.filter((persona) => persona.id !== id)
   }
 
-  return { personas, loaded, failed, load, save, remove }
+  function generate(instruction: string) {
+    return $fetch<GeneratedPersonas>('/api/personas/generate', {
+      method: 'POST',
+      body: { instruction },
+    })
+  }
+
+  function edit(instruction: string, draft: PersonaDraft) {
+    return $fetch<PersonaEdit>('/api/personas/edit', {
+      method: 'POST',
+      body: { instruction, draft },
+    })
+  }
+
+  return { personas, loaded, failed, load, save, remove, generate, edit }
 })

@@ -2,9 +2,12 @@
   <div ref="pile" class="sheet-pile">
     <Transition :name="motion" @before-leave="lift" @enter="land">
       <article :key="sheetKey" class="sheet">
-        <h2 class="sheet-title">
-          <slot name="title">{{ title }}</slot>
-        </h2>
+        <header class="sheet-head">
+          <h2 class="sheet-title">
+            <slot name="title">{{ title }}</slot>
+          </h2>
+          <slot name="aside" />
+        </header>
         <div class="sheet-body">
           <slot />
         </div>
@@ -68,9 +71,19 @@ function land(el: Element) {
   position: relative;
 }
 
-.sheet-title {
+.sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 2.5rem;
   padding-bottom: 0.875rem;
   border-bottom: 1px solid var(--paper-rule);
+}
+
+.sheet-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
   color: var(--paper-ink);
   font-size: 1.25rem;
   font-weight: 600;

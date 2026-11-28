@@ -15,11 +15,15 @@
           </span>
         </button>
       </li>
-      <li v-if="addLabel">
+      <li v-if="addLabel" class="add-row">
         <button type="button" class="tab add focus-ring" @click="emit('add')">
           <UIcon name="i-lucide-plus" class="size-4 shrink-0" />
           <span class="tab-label">{{ addLabel }}</span>
         </button>
+        <slot name="add" />
+      </li>
+      <li v-if="$slots.after">
+        <slot name="after" />
       </li>
     </ul>
   </nav>
@@ -96,6 +100,13 @@ onMounted(reveal)
   white-space: nowrap;
 }
 
+.add-row {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.25rem;
+}
+
 .tab-mark {
   flex: none;
   width: 0.4375rem;
@@ -117,6 +128,7 @@ onMounted(reveal)
   }
 
   .tab.add {
+    flex: 1;
     justify-content: flex-start;
   }
 }

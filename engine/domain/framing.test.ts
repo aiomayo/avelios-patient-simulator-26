@@ -153,13 +153,62 @@ describe('stepCamera', () => {
   it('waits before it moves back in, then glides', () => {
     let glide = stepCamera(null, raised, view, 16)
     glide = stepCamera(glide, bust, view, FRAME_MOTION.holdMs / 2)
+    glide = stepCamera(glide, bust, view, FRAME_MOTION.holdMs / 2)
     expect(glide.motion).toBe('rest')
     expect(glide.pose).toEqual(raised.pose)
     glide = stepCamera(glide, bust, view, FRAME_MOTION.holdMs / 2)
     expect(glide.motion).toBe('glide')
     expect(glide.pose.z).toBeLessThan(raised.pose.z)
-    for (let frame = 0; frame < 300; frame += 1) glide = stepCamera(glide, bust, view, 16)
-    expect(glide).toMatchObject({ pose: bust.pose, motion: 'rest' })
+    for (let frame = 0; frame < 600; frame += 1) glide = stepCamera(glide, bust, view, 16)
+    expect(glide.motion).toBe('rest')
+    expect(Math.abs(glide.pose.z - bust.pose.z) / bust.pose.z).toBeLessThan(0.01)
+  })
+
+  it('eases into a move instead of jumping to full speed', () => {
+    let glide = stepCamera(null, raised, view, 16)
+    while (glide.motion === 'rest') glide = stepCamera(glide, bust, view, 16)
+    const steps: number[] = []
+    for (let frame = 0; frame < 3; frame += 1) {
+      const next = stepCamera(glide, bust, view, 16)
+      steps.push(glide.pose.z - next.pose.z)
+      glide = next
+    }
+    expect(steps[0]).toBeGreaterThan(0)
+    expect(steps[1]).toBeGreaterThan(steps[0]!)
+    expect(steps[2]).toBeGreaterThan(steps[1]!)
+  })
+
+  it('stays put while the head and body sway', () => {
+    const swaying = (ms: number): BonePositions => {
+      const sway = 0.03 * Math.sin((ms / 1000) * Math.PI)
+      const nod = 0.015 * Math.sin((ms / 700) * Math.PI)
+      return Object.fromEntries(
+        Object.entries(standing).map(([bone, at]) => [
+          bone,
+          { x: at!.x + sway, y: at!.y + (bone.endsWith('Eye') ? nod : 0), z: at!.z },
+        ]),
+      )
+    }
+    for (const frame of ['face', 'bust'] as const) {
+      let glide = stepCamera(null, frameTarget(frame, swaying(0), view)!, view, 16)
+      const start = glide.pose
+      for (let ms = 16; ms < 20_000; ms += 16) {
+        glide = stepCamera(glide, frameTarget(frame, swaying(ms), view)!, view, 16)
+        expect(glide.motion).toBe('rest')
+      }
+      expect(glide.pose).toEqual(start)
+    }
+  })
+
+  it('recenters once the patient settles somewhere else', () => {
+    const leaned = Object.fromEntries(
+      Object.entries(standing).map(([bone, at]) => [bone, { ...at!, x: at!.x + 0.08 }]),
+    )
+    const moved = frameTarget('bust', leaned, view)!
+    let glide = stepCamera(null, frameTarget('bust', standing, view)!, view, 16)
+    for (let ms = 0; ms < 8000; ms += 16) glide = stepCamera(glide, moved, view, 16)
+    expect(glide.motion).toBe('rest')
+    expect(glide.pose.x).toBeCloseTo(moved.pose.x, 2)
   })
 
   it('cuts straight to the target when motion is reduced', () => {

@@ -84,11 +84,15 @@ export const FRAME_FITS: Record<AvatarFrame, FrameFit> = {
 }
 
 export const FRAME_MOTION = {
-  catchUpMs: 160,
-  glideMs: 520,
+  catchUpMs: 220,
+  glideMs: 650,
+  aimMs: 1200,
   holdMs: 900,
-  settleDistance: 0.03,
-  settleShift: 0.006,
+  edge: 0.25,
+  driftShift: 0.06,
+  driftZoom: 0.08,
+  settleShift: 0.004,
+  settleZoom: 0.004,
   nearest: 2,
   farthest: 20,
 } as const

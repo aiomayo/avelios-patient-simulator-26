@@ -9,7 +9,6 @@ export const VOICE_DEFAULTS = {
   ollamaContextTokens: 4096,
   ollamaKeepAlive: '30m',
   maxReplyTokens: 150,
-  speechProvider: 'mlx',
   mlxUrl: 'http://localhost:8001',
   mlxTtsModel: 'mlx-community/chatterbox-turbo-4bit',
   mlxVoice: 'default',
@@ -18,7 +17,12 @@ export const VOICE_DEFAULTS = {
   mlxSttModel: 'mlx-community/nemotron-3.5-asr-streaming-0.6b-8bit',
   mlxStreamingSttPattern: /streaming|realtime/i,
   mlxSttTurnDetection: { threshold: 0.5, prefixPaddingMs: 300, silenceDurationMs: 400 },
-  mlxLoadTimeoutMs: 300000,
+  speachesUrl: 'http://localhost:8000',
+  speachesSttModel: 'Systran/faster-whisper-base.en',
+  speachesTtsModel: 'speaches-ai/Kokoro-82M-v1.0-ONNX',
+  speachesVoice: 'af_heart',
+  speachesSampleRate: 24000,
+  speechLoadTimeoutMs: 300000,
   language: 'en',
   turnDetector: 'v1',
   speechTimeoutMs: 15000,
@@ -82,9 +86,21 @@ export const SOUND_TAG_RULE =
   'Never describe an action, a sound or your breathing in words, and never use asterisks, parentheses or any other brackets. ' +
   'Show pain, breathlessness or hesitation through how you speak: short broken phrases and pauses written as "...".'
 
-export const PATIENT_INSTRUCTIONS =
-  'You are a patient in a medical interview with a student doctor. ' +
-  'Answer in English, in one or two short spoken sentences, as a real patient would. ' +
-  'Only describe your own symptoms and history. ' +
-  `${SOUND_TAG_RULE} ` +
-  'Never give diagnoses or medical advice, and never mention that you are an AI.'
+export const SPOKEN_ONLY_RULE =
+  'Everything you write is read aloud by a voice, so write only the words you say. ' +
+  'Never describe actions, sounds or breathing, and never use asterisks, brackets or parentheses. ' +
+  'Show pain, breathlessness or hesitation through how you speak: short broken phrases and pauses written as "...".'
+
+export function speechRule(soundTags: boolean): string {
+  return soundTags ? SOUND_TAG_RULE : SPOKEN_ONLY_RULE
+}
+
+export function defaultPatientInstructions(soundTags: boolean): string {
+  return (
+    'You are a patient in a medical interview with a student doctor. ' +
+    'Answer in English, in one or two short spoken sentences, as a real patient would. ' +
+    'Only describe your own symptoms and history. ' +
+    `${speechRule(soundTags)} ` +
+    'Never give diagnoses or medical advice, and never mention that you are an AI.'
+  )
+}

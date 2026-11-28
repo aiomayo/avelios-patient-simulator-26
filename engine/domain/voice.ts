@@ -13,6 +13,13 @@ export type LlmConfig =
     }
   | { provider: 'ollama'; baseURL: string; model: string; maxReplyTokens: number }
 
+export type SpeechServer = 'mlx' | 'speaches'
+
+export interface SpeechHost {
+  platform: string
+  arch: string
+}
+
 export interface SttConfig {
   baseURL: string
   model: string
@@ -24,10 +31,14 @@ export interface TtsConfig {
   baseURL: string
   model: string
   voice: string
+  caseVoices: boolean
+  sampleRate: number
   streaming: boolean
+  soundTags: boolean
 }
 
 export interface SpeechConfig {
+  server: SpeechServer
   stt: SttConfig
   tts: TtsConfig
 }
@@ -52,9 +63,40 @@ export interface TurnHandling {
 
 type Env = Record<string, string | undefined>
 
-function toSpeechConfig(env: SpeechEnv): SpeechConfig {
+export function defaultSpeechServer(host?: SpeechHost): SpeechServer {
+  if (!host) return 'mlx'
+  return host.platform === 'darwin' && host.arch === 'arm64' ? 'mlx' : 'speaches'
+}
+
+function toSpeachesConfig(env: SpeechEnv): SpeechConfig {
+  const baseURL = `${env.SPEACHES_URL}/v1`
+  return {
+    server: 'speaches',
+    stt: {
+      baseURL,
+      model: env.SPEACHES_STT_MODEL,
+      language: VOICE_DEFAULTS.language,
+      streaming: false,
+    },
+    tts: {
+      baseURL,
+      model: env.SPEACHES_TTS_MODEL,
+      voice: VOICE_DEFAULTS.speachesVoice,
+      caseVoices: true,
+      sampleRate: VOICE_DEFAULTS.speachesSampleRate,
+      streaming: false,
+      soundTags: false,
+    },
+  }
+}
+
+function toSpeechConfig(env: SpeechEnv, host?: SpeechHost): SpeechConfig {
+  const server = env.SPEECH_SERVER === 'auto' ? defaultSpeechServer(host) : env.SPEECH_SERVER
+  if (server === 'speaches') return toSpeachesConfig(env)
+
   const baseURL = `${env.MLX_URL}/v1`
   return {
+    server: 'mlx',
     stt: {
       baseURL,
       model: env.MLX_STT_MODEL,
@@ -65,16 +107,23 @@ function toSpeechConfig(env: SpeechEnv): SpeechConfig {
       baseURL,
       model: env.MLX_TTS_MODEL,
       voice: VOICE_DEFAULTS.mlxVoice,
+      caseVoices: false,
+      sampleRate: VOICE_DEFAULTS.mlxSampleRate,
       streaming: env.MLX_TTS_STREAM ?? true,
+      soundTags: true,
     },
   }
 }
 
-export function resolveSpeechConfig(env: Env): SpeechConfig {
-  return toSpeechConfig(SpeechEnvSchema.parse(env))
+export function resolveSpeechConfig(env: Env, host?: SpeechHost): SpeechConfig {
+  return toSpeechConfig(SpeechEnvSchema.parse(env), host)
 }
 
-export function resolveVoiceConfig(env: Env): VoiceConfig {
+export function resolveTtsVoice(tts: TtsConfig, caseVoice?: string): string {
+  return tts.caseVoices ? (caseVoice ?? tts.voice) : tts.voice
+}
+
+export function resolveVoiceConfig(env: Env, host?: SpeechHost): VoiceConfig {
   const parsed = VoiceEnvSchema.parse(env)
   const llm: LlmConfig =
     parsed.LLM_PROVIDER === 'ollama'
@@ -93,7 +142,7 @@ export function resolveVoiceConfig(env: Env): VoiceConfig {
         }
 
   return {
-    ...toSpeechConfig(parsed),
+    ...toSpeechConfig(parsed, host),
     llm,
     avatarControl: parsed.AVATAR_CONTROL ?? llm.provider === 'anthropic',
   }

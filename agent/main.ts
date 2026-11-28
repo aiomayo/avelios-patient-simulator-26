@@ -21,7 +21,6 @@ import {
   BODY_TOOL_NAME,
   BodyToolSchema,
   DebugMessageSchema,
-  PATIENT_INSTRUCTIONS,
   SOUND_TAGS,
   type DebugMessage,
   type LlmConfig,
@@ -31,6 +30,8 @@ import {
   VOICE_DEFAULTS,
   type VoiceConfig,
   buildPatientInstructions,
+  defaultPatientInstructions,
+  resolveTtsVoice,
   buildSttPrompt,
   buildSttVocabulary,
   collapseRepetition,
@@ -47,7 +48,7 @@ import {
   toReplyDebugMessage,
 } from '~engine'
 import { APP_NAME, BODY_RPC_METHOD, CASE_ATTRIBUTE, DEBUG_TOPIC } from '~shared/constants'
-import { MlxTTS } from './mlxTts'
+import { SpeechTTS } from './speechTts'
 import { warmOllama, warmSpeech } from './warmup'
 
 if (existsSync('.env')) process.loadEnvFile('.env')
@@ -68,7 +69,7 @@ if (missing.length > 0) {
 
 function loadVoiceConfig(): VoiceConfig {
   try {
-    return resolveVoiceConfig(process.env)
+    return resolveVoiceConfig(process.env, process)
   } catch (error) {
     if (error instanceof z.ZodError)
       return fail(`invalid voice configuration.\n${z.prettifyError(error)}`)
@@ -79,7 +80,7 @@ function loadVoiceConfig(): VoiceConfig {
 const config = loadVoiceConfig()
 
 const OLLAMA_API_KEY = 'ollama'
-const MLX_API_KEY = 'mlx'
+const SPEECH_API_KEY = 'local'
 const BODY_RPC_TIMEOUT_MS = 3000
 
 type AnthropicChat = Parameters<anthropic.LLM['chat']>[0]
@@ -117,7 +118,7 @@ function createStt(stt: SttConfig, vocabulary: string[]) {
   const turn = VOICE_DEFAULTS.mlxSttTurnDetection
   return new openai.STT({
     baseURL: stt.baseURL,
-    apiKey: MLX_API_KEY,
+    apiKey: SPEECH_API_KEY,
     model: stt.model,
     language: stt.language,
     ...(stt.streaming
@@ -134,10 +135,10 @@ function createStt(stt: SttConfig, vocabulary: string[]) {
   })
 }
 
-function createTts(tts: TtsConfig) {
-  return new MlxTTS({
+function createTts(tts: TtsConfig, voice: string) {
+  return new SpeechTTS({
     ...tts,
-    sampleRate: VOICE_DEFAULTS.mlxSampleRate,
+    voice,
     streamingIntervalSeconds: VOICE_DEFAULTS.mlxTtsStreamingIntervalSeconds,
   })
 }
@@ -178,7 +179,7 @@ class PatientAgent extends voice.Agent {
   ) {
     const source = await voice.Agent.default.llmNode(this, chatCtx, toolCtx, modelSettings)
     if (!source) return null
-    const filter = createSpokenTextFilter(SOUND_TAGS)
+    const filter = createSpokenTextFilter(config.tts.soundTags ? SOUND_TAGS : [])
     const reply = this.#ledger.reply()
     let lastId = ''
     return source.pipeThrough(
@@ -280,6 +281,7 @@ export default defineAgent({
       : undefined
 
     const vocabulary = buildSttVocabulary(patientCase)
+    const speechVoice = resolveTtsVoice(config.tts, patientCase?.voice)
     const turn = resolveTurnHandling()
     const retry = { retryIntervalMs: VOICE_DEFAULTS.retryIntervalMs }
 
@@ -287,7 +289,7 @@ export default defineAgent({
       vad: new inference.VAD(),
       stt: createStt(config.stt, vocabulary),
       llm: createLlm(config.llm),
-      tts: createTts(config.tts),
+      tts: createTts(config.tts, speechVoice),
       turnHandling: {
         turnDetection: new inference.TurnDetector(turn.turnDetector),
         endpointing: turn.endpointing,
@@ -341,8 +343,9 @@ export default defineAgent({
           instructions: patientCase
             ? buildPatientInstructions(patientCase, {
                 body: config.avatarControl ? body : undefined,
+                soundTags: config.tts.soundTags,
               })
-            : PATIENT_INSTRUCTIONS,
+            : defaultPatientInstructions(config.tts.soundTags),
           tools,
         },
         ledger,
@@ -352,7 +355,7 @@ export default defineAgent({
 
     publishDebug({
       kind: 'pipeline',
-      pipeline: describePipeline(config),
+      pipeline: describePipeline(config, speechVoice),
       persona: describePersona(patientCase, config),
       runtime: {
         agents: version,

@@ -10,7 +10,7 @@ It runs as two processes. Nuxt serves the frontend and the API, and a LiveKit Ag
 - pnpm (the version is pinned in the `packageManager` field of `package.json`)
 - A LiveKit Cloud project
 - An Anthropic API key, or [Ollama](https://ollama.com) with `LLM_PROVIDER=ollama`
-- An Apple Silicon Mac for the speech models
+- For the speech models: an Apple Silicon Mac, or Docker on any other machine
 
 ## Setup
 
@@ -42,17 +42,22 @@ Steps that are already done are skipped, so later starts go straight to the serv
 | LLM            | Anthropic API              | `claude-haiku-5-5`                                   |
 | Text to speech | mlx-audio on the Mac's GPU | `mlx-community/chatterbox-turbo-4bit`                |
 
-The [mlx-audio](https://github.com/Blaizzy/mlx-audio) speech server runs through [uv](https://docs.astral.sh/uv/), which brings its own Python; when uv is not installed, it is downloaded into `.uv/` in this folder. On the first start uv installs the Python packages and the agent has the server download both speech models (about 760 MB and 420 MB), so the first conversation can take several minutes to become possible. Later starts reuse the caches.
+The speech server is picked by machine, and `pnpm dev` starts it:
 
-The speech server is not in Docker because the models run on MLX, which needs the GPU of an Apple Silicon Mac, and Docker on macOS has no GPU access. On another system, run `pnpm voice:mlx` on such a Mac and set `MLX_URL` to it. This speech path has not been run or timed on the M1 Pro yet.
+- **Apple Silicon Mac:** [mlx-audio](https://github.com/Blaizzy/mlx-audio), with the models in the table. It runs through [uv](https://docs.astral.sh/uv/), which brings its own Python; when uv is not installed, it is downloaded into `.uv/` in this folder. On the first start uv installs the Python packages and the server downloads both models (about 760 MB and 420 MB).
+- **Linux, Windows and Intel Macs:** [Speaches](https://speaches.ai) in Docker (`compose.yaml`), on the CPU, with `Systran/faster-whisper-base.en` for speech to text and `speaches-ai/Kokoro-82M-v1.0-ONNX` for text to speech. Docker has to be installed and running. The first start pulls the image and the agent has the server download both models.
+
+On either one the first conversation can take several minutes to become possible; later starts reuse the caches. `SPEECH_SERVER=mlx` or `SPEECH_SERVER=speaches` overrides the choice. To use a speech server on another machine, set `MLX_URL` or `SPEACHES_URL` to it; no local server is started then.
+
+What differs with Speaches: the whole question is transcribed after you stop speaking instead of while you speak, the voice cannot cough, sigh or laugh (the patient is told to write spoken words only), and each case speaks with its own Kokoro voice. Neither speech path has been run or timed since this rework; the Speaches models were used on this project before, with Whisper `base.en` taking 1 to 2 s for a 7 s question and Kokoro 1.5 to 1.7 s per sentence in Docker on an M1 Pro.
 
 **LLM.** `ANTHROPIC_MODEL` picks the model (`claude-haiku-5-5` is the fastest; `claude-opus-5-5` is slower and stronger). Extended thinking stays off because the LiveKit Anthropic plugin does not enable it. For a fully local setup, set `LLM_PROVIDER=ollama`; the setup step then pulls `llama3.2:1b` and creates `vip-patient` from it with a 4096-token context, because Ollama otherwise loads the model with its largest context, which took 6 GB of memory here. No Anthropic key is needed in that case. The small model places the sound tags unreliably and does not move the avatar.
 
-**Speech to text.** Audio is sent over a websocket while you speak and partial transcripts come back during the sentence. The server runs its own voice activity detection and only transcribes while someone is speaking. In this mode the server ignores the vocabulary of the case and detects the language itself, so drug names may be misspelled. A model whose name contains neither `streaming` nor `realtime`, for example `MLX_STT_MODEL=mlx-community/whisper-large-v3-turbo-q4` (about 460 MB), is used differently: the whole question is uploaded after you stop speaking, together with the drug names and conditions of the case as a prompt.
+**Speech to text (mlx-audio).** Audio is sent over a websocket while you speak and partial transcripts come back during the sentence. The server runs its own voice activity detection and only transcribes while someone is speaking. In this mode the server ignores the vocabulary of the case and detects the language itself, so drug names may be misspelled. A model whose name contains neither `streaming` nor `realtime`, for example `MLX_STT_MODEL=mlx-community/whisper-large-v3-turbo-q4` (about 460 MB), is used differently: the whole question is uploaded after you stop speaking, together with the drug names and conditions of the case as a prompt.
 
-**Text to speech.** The patient is told to write `[cough]`, `[sigh]`, `[sniff]`, `[groan]`, `[gasp]`, `[clear throat]`, `[chuckle]` or `[laugh]`, and the model voices them. There is no sneeze. The tags are removed from the transcript. Audio plays while the rest of the sentence is still being generated, in pieces of about half a second, and the request is closed when you interrupt, which stops generation on the server. If playback stutters because the Mac generates slower than real time, set `MLX_TTS_STREAM=off`; each sentence is then synthesized as a whole before it plays. Every patient has the same built-in voice, whatever their sex, and the model is English only.
+**Text to speech (mlx-audio).** The patient is told to write `[cough]`, `[sigh]`, `[sniff]`, `[groan]`, `[gasp]`, `[clear throat]`, `[chuckle]` or `[laugh]`, and the model voices them. There is no sneeze. The tags are removed from the transcript. Audio plays while the rest of the sentence is still being generated, in pieces of about half a second, and the request is closed when you interrupt, which stops generation on the server. If playback stutters because the Mac generates slower than real time, set `MLX_TTS_STREAM=off`; each sentence is then synthesized as a whole before it plays. Every patient has the same built-in voice, whatever their sex, and the model is English only.
 
-Speech to text and text to speech share one GPU and one server process.
+On the Mac, speech to text and text to speech share one GPU and one server process.
 
 ### Turn-taking
 
@@ -65,7 +70,7 @@ pnpm dev          # setup, then web app, agent worker and speech server
 pnpm dev:setup    # only the setup step
 pnpm dev:web      # only the Nuxt dev server on http://localhost:3000
 pnpm dev:agent    # only the agent worker, in watch mode
-pnpm voice:mlx    # only the mlx-audio speech server
+pnpm dev:speech   # only the speech server
 pnpm build        # production build into .output/
 pnpm test         # Vitest
 pnpm lint         # ESLint and Oxfmt check
@@ -95,7 +100,7 @@ server/   Nitro API routes
 shared/   types, constants and schemas used everywhere
 engine/   pure business logic: schemas/, domain/, config/
 agent/    LiveKit Agents worker with its own tsconfig
-scripts/  setup, avatar download and the mlx-audio server launcher
+scripts/  setup, avatar download and the speech server launcher
 ```
 
 The `~engine` and `~shared` aliases are defined in `nuxt.config.ts`, `agent/tsconfig.json` and `vitest.config.ts`. Change all three together.

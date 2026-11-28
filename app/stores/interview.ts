@@ -1,0 +1,188 @@
+import { initialBody, moodFromExpression } from '~engine/domain/avatar'
+import { applySegment, type TranscriptSegment } from '~engine/domain/transcript'
+import type { DebriefReport } from '~engine/domain/debrief'
+import type { AvatarBody, AvatarMood, BodyMove } from '~engine/schemas/avatar'
+import type { CaseSummary } from '~engine/schemas/case'
+import type { InstrumentId, Reading } from '~engine/schemas/instrument'
+import type { TranscriptEntry } from '~engine/schemas/transcript'
+
+const STORAGE_KEY = 'vip:last-interview'
+const KEPT_MOMENTS = 8
+
+export interface TimedReading extends Reading {
+  at: number
+}
+
+interface StoredInterview {
+  patient: CaseSummary
+  entries: TranscriptEntry[]
+  readings?: TimedReading[]
+  durationMs: number
+}
+
+export const useInterviewStore = defineStore('interview', () => {
+  const patient = ref<CaseSummary | null>(null)
+  const phase = ref<InterviewPhase>('idle')
+  const patientState = ref<PatientState>('initializing')
+  const patientMood = ref<AvatarMood>('neutral')
+  const patientBody = ref<AvatarBody>(initialBody('neutral'))
+  const patientMoments = ref<PatientMoment[]>([])
+  let momentId = 0
+  const entries = ref<TranscriptEntry[]>([])
+  const readings = ref<TimedReading[]>([])
+  const measuring = ref<InstrumentId | null>(null)
+  const muted = ref(false)
+  const studentSpeaking = ref(false)
+  const audioBlocked = ref(false)
+  const startedAt = ref<number | null>(null)
+  const durationMs = ref(0)
+  const failure = ref<InterviewFailure | null>(null)
+  const report = ref<DebriefReport | null>(null)
+
+  const mood = computed<InterviewMood>(() => {
+    if (phase.value !== 'live') return 'idle'
+    if (patientState.value === 'speaking' || patientState.value === 'thinking') {
+      return patientState.value
+    }
+    return studentSpeaking.value && !muted.value ? 'listening' : 'idle'
+  })
+
+  function prepare(next: CaseSummary) {
+    patient.value = next
+    phase.value = 'idle'
+    patientState.value = 'initializing'
+    patientMood.value = next.avatar.mood
+    patientBody.value = initialBody(next.avatar.mood)
+    patientMoments.value = []
+    entries.value = []
+    readings.value = []
+    measuring.value = null
+    muted.value = false
+    studentSpeaking.value = false
+    audioBlocked.value = false
+    startedAt.value = null
+    durationMs.value = 0
+    failure.value = null
+    report.value = null
+  }
+
+  function setPhase(next: InterviewPhase) {
+    if (next === 'live' && startedAt.value === null) startedAt.value = Date.now()
+    phase.value = next
+  }
+
+  function setPatientState(next: PatientState) {
+    patientState.value = next
+  }
+
+  function setPatientExpression(raw: string | undefined) {
+    patientMood.value = moodFromExpression(raw, patient.value?.avatar.mood ?? 'neutral')
+  }
+
+  function moveBody(move: BodyMove) {
+    patientBody.value = move.body
+    patientMood.value = move.body.mood
+    if (!move.moment) return
+    momentId += 1
+    patientMoments.value = [...patientMoments.value, { ...move.moment, id: momentId }].slice(
+      -KEPT_MOMENTS,
+    )
+  }
+
+  function setStudentSpeaking(next: boolean) {
+    studentSpeaking.value = next
+  }
+
+  function pushSegment(segment: Omit<TranscriptSegment, 'at'>) {
+    const at = startedAt.value === null ? 0 : Date.now() - startedAt.value
+    entries.value = applySegment(entries.value, { ...segment, at })
+  }
+
+  function beginMeasure(instrument: InstrumentId) {
+    measuring.value = instrument
+  }
+
+  function cancelMeasure(instrument: InstrumentId) {
+    if (measuring.value === instrument) measuring.value = null
+  }
+
+  function recordReading(reading: Reading) {
+    if (measuring.value !== reading.instrument) return
+    measuring.value = null
+    const at = startedAt.value === null ? 0 : Date.now() - startedAt.value
+    readings.value = [...readings.value, { ...reading, at }]
+  }
+
+  function fail(next: InterviewFailure) {
+    failure.value = next
+    phase.value = 'failed'
+  }
+
+  function finish() {
+    durationMs.value = startedAt.value === null ? 0 : Date.now() - startedAt.value
+    phase.value = 'ended'
+    measuring.value = null
+    if (!patient.value) return
+    const stored: StoredInterview = {
+      patient: patient.value,
+      entries: entries.value,
+      readings: readings.value,
+      durationMs: durationMs.value,
+    }
+    try {
+      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(stored))
+    } catch {
+      return
+    }
+  }
+
+  function restore(): boolean {
+    if (phase.value === 'ended' && patient.value) return true
+    try {
+      const raw = sessionStorage.getItem(STORAGE_KEY)
+      if (!raw) return false
+      const stored = JSON.parse(raw) as StoredInterview
+      patient.value = stored.patient
+      entries.value = stored.entries
+      readings.value = stored.readings ?? []
+      durationMs.value = stored.durationMs
+      phase.value = 'ended'
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  return {
+    patient,
+    phase,
+    patientState,
+    patientMood,
+    patientBody,
+    patientMoments,
+    entries,
+    readings,
+    measuring,
+    muted,
+    studentSpeaking,
+    audioBlocked,
+    startedAt,
+    durationMs,
+    failure,
+    report,
+    mood,
+    prepare,
+    setPhase,
+    setPatientState,
+    setPatientExpression,
+    moveBody,
+    setStudentSpeaking,
+    pushSegment,
+    beginMeasure,
+    cancelMeasure,
+    recordReading,
+    fail,
+    finish,
+    restore,
+  }
+})

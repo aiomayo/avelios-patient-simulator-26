@@ -23,6 +23,14 @@ describe('buildPatientInstructions', () => {
     expect(prompt).toContain('[clear throat]')
   })
 
+  it('forbids brackets when the voice cannot make sounds', () => {
+    const [patientCase] = PATIENT_CASES
+    if (!patientCase) throw new Error('no cases')
+    const prompt = buildPatientInstructions(patientCase, { soundTags: false })
+    expect(prompt).not.toContain('[cough]')
+    expect(prompt).toContain('never use asterisks, brackets or parentheses')
+  })
+
   it('explains body control only when the avatar can be moved', () => {
     const [patientCase] = PATIENT_CASES
     if (!patientCase) throw new Error('no cases')

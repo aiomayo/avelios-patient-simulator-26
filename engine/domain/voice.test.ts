@@ -1,10 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { resolveSpeechConfig, resolveTurnHandling, resolveVoiceConfig } from '~engine/domain/voice'
+import {
+  defaultSpeechServer,
+  resolveSpeechConfig,
+  resolveTtsVoice,
+  resolveTurnHandling,
+  resolveVoiceConfig,
+} from '~engine/domain/voice'
 
 const key = { ANTHROPIC_API_KEY: 'key' }
 const ollama = { LLM_PROVIDER: 'ollama' }
 
 const speech = {
+  server: 'mlx',
   stt: {
     baseURL: 'http://localhost:8001/v1',
     model: 'mlx-community/nemotron-3.5-asr-streaming-0.6b-8bit',
@@ -15,7 +22,32 @@ const speech = {
     baseURL: 'http://localhost:8001/v1',
     model: 'mlx-community/chatterbox-turbo-4bit',
     voice: 'default',
+    caseVoices: false,
+    sampleRate: 24000,
     streaming: true,
+    soundTags: true,
+  },
+}
+
+const mac = { platform: 'darwin', arch: 'arm64' }
+const linux = { platform: 'linux', arch: 'x64' }
+
+const speaches = {
+  server: 'speaches',
+  stt: {
+    baseURL: 'http://localhost:8000/v1',
+    model: 'Systran/faster-whisper-base.en',
+    language: 'en',
+    streaming: false,
+  },
+  tts: {
+    baseURL: 'http://localhost:8000/v1',
+    model: 'speaches-ai/Kokoro-82M-v1.0-ONNX',
+    voice: 'af_heart',
+    caseVoices: true,
+    sampleRate: 24000,
+    streaming: false,
+    soundTags: false,
   },
 }
 
@@ -118,5 +150,47 @@ describe('resolveTurnHandling', () => {
       },
       preemptiveGeneration: { enabled: true, preemptiveTts: false },
     })
+  })
+})
+
+describe('speech server choice', () => {
+  it('uses mlx on an Apple Silicon Mac and Speaches elsewhere', () => {
+    expect(defaultSpeechServer(mac)).toBe('mlx')
+    expect(defaultSpeechServer(linux)).toBe('speaches')
+    expect(defaultSpeechServer({ platform: 'darwin', arch: 'x64' })).toBe('speaches')
+    expect(defaultSpeechServer({ platform: 'win32', arch: 'x64' })).toBe('speaches')
+  })
+
+  it('resolves the Speaches models on Linux and ignores the MLX settings', () => {
+    const env = { MLX_URL: 'http://mac:8001', MLX_STT_MODEL: 'mlx-community/other' }
+    expect(resolveSpeechConfig(env, linux)).toEqual(speaches)
+    expect(resolveSpeechConfig({}, mac)).toEqual(speech)
+  })
+
+  it('lets SPEECH_SERVER override the machine', () => {
+    expect(resolveSpeechConfig({ SPEECH_SERVER: 'speaches' }, mac)).toEqual(speaches)
+    expect(resolveSpeechConfig({ SPEECH_SERVER: 'MLX' }, linux)).toEqual(speech)
+    expect(resolveSpeechConfig({ SPEECH_SERVER: '' }, linux).server).toBe('speaches')
+    expect(() => resolveSpeechConfig({ SPEECH_SERVER: 'whisper' }, linux)).toThrow()
+  })
+
+  it('reads the Speaches settings', () => {
+    const config = resolveSpeechConfig(
+      {
+        SPEACHES_URL: 'http://gpu:9000/',
+        SPEACHES_STT_MODEL: 'Systran/faster-whisper-small.en',
+        SPEACHES_TTS_MODEL: 'other/tts',
+      },
+      linux,
+    )
+    expect(config.stt.baseURL).toBe('http://gpu:9000/v1')
+    expect(config.stt.model).toBe('Systran/faster-whisper-small.en')
+    expect(config.tts.model).toBe('other/tts')
+  })
+
+  it('takes the voice of the case only where the model has several voices', () => {
+    expect(resolveTtsVoice(speaches.tts, 'am_michael')).toBe('am_michael')
+    expect(resolveTtsVoice(speaches.tts)).toBe('af_heart')
+    expect(resolveTtsVoice(speech.tts, 'am_michael')).toBe('default')
   })
 })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { getCase } from '~engine/domain/case'
+import { PATIENT_CASES } from '~engine/config/cases'
 import {
   buildDebriefPrompt,
   buildDebriefReport,
@@ -11,7 +11,7 @@ import {
 import { type DebriefEvaluation, DebriefRequestSchema, type Verdict } from '~engine/schemas/debrief'
 import type { TranscriptEntry } from '~engine/schemas/transcript'
 
-const chestPain = getCase('chest-pain')!
+const chestPain = PATIENT_CASES.find((patientCase) => patientCase.id === 'chest-pain')!
 
 const entry = (id: string, speaker: TranscriptEntry['speaker'], text: string): TranscriptEntry => ({
   id,

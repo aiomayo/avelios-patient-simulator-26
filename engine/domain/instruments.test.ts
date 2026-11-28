@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { PATIENT_CASES } from '~engine/config/cases'
 import { INSTRUMENTS } from '~engine/config/instruments'
-import { getCase } from '~engine/domain/case'
 import { reviewVitals, takeReading, vitalVerdict } from '~engine/domain/instruments'
 import { INSTRUMENT_IDS } from '~engine/schemas/instrument'
 
-const chestPain = getCase('chest-pain')!
+const chestPain = PATIENT_CASES.find((patientCase) => patientCase.id === 'chest-pain')!
 
 describe('instruments', () => {
   it('cover every instrument id exactly once', () => {

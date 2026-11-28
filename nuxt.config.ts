@@ -21,6 +21,7 @@ export default defineNuxtConfig({
   alias: {
     '~engine': fileURLToPath(new URL('./engine', import.meta.url)),
     '~shared': fileURLToPath(new URL('./shared', import.meta.url)),
+    '~database': fileURLToPath(new URL('./database', import.meta.url)),
   },
   vite: {
     resolve: { dedupe: ['three'] },
@@ -38,7 +39,7 @@ export default defineNuxtConfig({
   typescript: {
     strict: true,
     sharedTsConfig: {
-      include: ['../engine/**/*'],
+      include: ['../engine/**/*', '../database/**/*'],
     },
   },
 })

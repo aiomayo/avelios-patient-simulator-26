@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { PATIENT_CASES } from '~engine/config/cases'
-import { getCase, listCaseSummaries } from '~engine/domain/case'
+import { toCaseSummary } from '~engine/domain/case'
 import { PatientCaseSchema } from '~engine/schemas/case'
 import { INSTRUMENT_IDS } from '~engine/schemas/instrument'
 
@@ -29,34 +29,18 @@ describe('patient cases', () => {
   })
 })
 
-describe('getCase', () => {
-  it('finds a case by id', () => {
-    expect(getCase('chest-pain')?.name).toBe('Robert Hayes')
-  })
-
-  it('returns undefined for unknown or missing ids', () => {
-    expect(getCase('nope')).toBeUndefined()
-    expect(getCase(undefined)).toBeUndefined()
-    expect(getCase('')).toBeUndefined()
-  })
-})
-
-describe('listCaseSummaries', () => {
-  it('returns one summary per case', () => {
-    expect(listCaseSummaries().map((summary) => summary.id)).toEqual(
-      PATIENT_CASES.map((patientCase) => patientCase.id),
-    )
-  })
-
-  it('carries the avatar of each case', () => {
-    for (const summary of listCaseSummaries()) {
-      expect(summary.avatar).toEqual(getCase(summary.id)?.avatar)
+describe('toCaseSummary', () => {
+  it('keeps the id and avatar of each case', () => {
+    for (const patientCase of PATIENT_CASES) {
+      const summary = toCaseSummary(patientCase)
+      expect(summary.id).toBe(patientCase.id)
+      expect(summary.avatar).toEqual(patientCase.avatar)
     }
   })
 
   it('does not leak the complaint, vitals, diagnosis, facts or checklist', () => {
-    for (const summary of listCaseSummaries()) {
-      const keys = Object.keys(summary)
+    for (const patientCase of PATIENT_CASES) {
+      const keys = Object.keys(toCaseSummary(patientCase))
       for (const hidden of [
         'complaint',
         'quote',

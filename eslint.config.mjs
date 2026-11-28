@@ -23,6 +23,17 @@ export default withNuxt(
               message: 'engine/ must not do I/O.',
             },
             { group: ['@livekit/*', 'livekit-*'], message: 'engine/ must not touch the network.' },
+            {
+              group: [
+                '~database',
+                '~database/*',
+                '**/database/*',
+                'better-sqlite3',
+                'drizzle-orm',
+                'drizzle-orm/*',
+              ],
+              message: 'engine/ must not touch the database.',
+            },
           ],
         },
       ],

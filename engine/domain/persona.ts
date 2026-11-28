@@ -1,10 +1,6 @@
-import { PATIENT_CASES, VITAL_TEMPLATES } from '../config/cases'
+import { VITAL_TEMPLATES } from '../config/cases'
 import { type PatientCase, PatientCaseSchema } from '../schemas/case'
 import { INSTRUMENT_IDS } from '../schemas/instrument'
-
-export function listCases(): PatientCase[] {
-  return PATIENT_CASES
-}
 
 export function blankCase(): PatientCase {
   return {

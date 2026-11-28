@@ -221,9 +221,15 @@ function revert() {
 
 async function discard() {
   const key = selected.value
-  const stored = !fresh.value
+  if (!fresh.value) {
+    try {
+      await store.remove(key)
+    } catch {
+      say('Not discarded. The server could not delete the file.')
+      return
+    }
+  }
   leave(key, forget(key))
-  if (stored) await store.remove(key)
   say('File discarded')
 }
 
@@ -242,6 +248,9 @@ async function save() {
   saving.value = true
   try {
     await store.save(next)
+  } catch {
+    say('Not saved. The server could not store the file.')
+    return
   } finally {
     saving.value = false
   }

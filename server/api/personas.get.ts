@@ -1,4 +1,5 @@
-import { listCases } from '~engine/domain/persona'
+import { getDatabase } from '~database/client'
+import { listPersonas } from '~database/personas'
 import type { PatientCase } from '~engine/schemas/case'
 
-export default defineEventHandler((): PatientCase[] => listCases())
+export default defineEventHandler((): PatientCase[] => listPersonas(getDatabase()))

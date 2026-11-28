@@ -1,12 +1,15 @@
 import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { TransformStream } from 'node:stream/web'
 import {
   type JobContext,
   ServerOptions,
   cli,
   defineAgent,
   inference,
+  type llm,
   log,
+  type stt,
   voice,
 } from '@livekit/agents'
 import * as anthropic from '@livekit/agents-plugin-anthropic'
@@ -24,6 +27,8 @@ import {
   buildPatientInstructions,
   buildSttPrompt,
   buildSttVocabulary,
+  collapseRepetition,
+  createSpokenTextFilter,
   getCase,
   resolveTtsVoice,
   resolveTurnHandling,
@@ -134,6 +139,61 @@ function createTts(tts: TtsConfig, { model, voice }: SpeechVoice) {
   })
 }
 
+class PatientAgent extends voice.Agent {
+  override async sttNode(
+    audio: Parameters<voice.Agent['sttNode']>[0],
+    modelSettings: voice.ModelSettings,
+  ) {
+    const source = await voice.Agent.default.sttNode(this, audio, modelSettings)
+    if (!source) return null
+    return source.pipeThrough(
+      new TransformStream<stt.SpeechEvent | string, stt.SpeechEvent | string>({
+        transform(event, controller) {
+          if (typeof event === 'string') return controller.enqueue(collapseRepetition(event))
+          if (!event.alternatives) return controller.enqueue(event)
+          const [first, ...rest] = event.alternatives.map((alternative) => ({
+            ...alternative,
+            text: collapseRepetition(alternative.text),
+          }))
+          controller.enqueue(first ? { ...event, alternatives: [first, ...rest] } : event)
+        },
+      }),
+    )
+  }
+
+  override async llmNode(
+    chatCtx: llm.ChatContext,
+    toolCtx: llm.ToolContext,
+    modelSettings: voice.ModelSettings,
+  ) {
+    const source = await voice.Agent.default.llmNode(this, chatCtx, toolCtx, modelSettings)
+    if (!source) return null
+    const filter = createSpokenTextFilter()
+    let lastId = ''
+    return source.pipeThrough(
+      new TransformStream<llm.ChatChunk | string, llm.ChatChunk | string>({
+        transform(chunk, controller) {
+          if (typeof chunk === 'string') {
+            const text = filter.push(chunk)
+            if (text) controller.enqueue(text)
+            return
+          }
+          lastId = chunk.id
+          if (chunk.delta?.content === undefined) return controller.enqueue(chunk)
+          const content = filter.push(chunk.delta.content)
+          if (content || chunk.delta.toolCalls?.length || chunk.usage) {
+            controller.enqueue({ ...chunk, delta: { ...chunk.delta, content } })
+          }
+        },
+        flush(controller) {
+          const content = filter.flush()
+          if (content) controller.enqueue({ id: lastId, delta: { role: 'assistant', content } })
+        },
+      }),
+    )
+  }
+}
+
 export default defineAgent({
   entry: async (ctx: JobContext) => {
     await ctx.connect()
@@ -170,7 +230,7 @@ export default defineAgent({
     })
 
     await session.start({
-      agent: new voice.Agent({
+      agent: new PatientAgent({
         instructions: patientCase
           ? buildPatientInstructions(patientCase, { expressive })
           : PATIENT_INSTRUCTIONS,

@@ -34,30 +34,24 @@ const toggle = () =>
 const url = (fallback: string) =>
   text(fallback).pipe(z.url().transform((value) => value.replace(/\/+$/, '')))
 
-export const VoiceEnvSchema = z
-  .object({
-    LLM_PROVIDER: provider(['ollama', 'anthropic'], VOICE_DEFAULTS.llmProvider),
-    OLLAMA_URL: url(VOICE_DEFAULTS.ollamaUrl),
-    OLLAMA_MODEL: text(VOICE_DEFAULTS.ollamaModel),
-    ANTHROPIC_API_KEY: z.string().trim().optional(),
-    ANTHROPIC_MODEL: text(VOICE_DEFAULTS.anthropicModel),
-    SPEACHES_URL: url(VOICE_DEFAULTS.speachesUrl),
-    STT_PROVIDER: provider(['speaches', 'livekit'], VOICE_DEFAULTS.sttProvider),
-    STT_MODEL: text(VOICE_DEFAULTS.sttModel),
-    LIVEKIT_STT_MODEL: text(VOICE_DEFAULTS.hostedSttModel),
-    TTS_MODEL: z
-      .string()
-      .trim()
-      .optional()
-      .transform((value) => value || undefined),
-    TTS_VOICE: text(VOICE_DEFAULTS.ttsVoice),
-    TTS_PROVIDER: provider(['speaches', 'livekit'], VOICE_DEFAULTS.ttsProvider),
-    LIVEKIT_TTS_MODEL: text(VOICE_DEFAULTS.expressiveTtsModel),
-    AVATAR_CONTROL: toggle(),
-  })
-  .refine((env) => env.LLM_PROVIDER !== 'anthropic' || Boolean(env.ANTHROPIC_API_KEY), {
-    error: 'ANTHROPIC_API_KEY is required when LLM_PROVIDER is anthropic',
-    path: ['ANTHROPIC_API_KEY'],
-  })
+export const SpeechEnvSchema = z.object({
+  MLX_URL: url(VOICE_DEFAULTS.mlxUrl),
+  MLX_TTS_MODEL: text(VOICE_DEFAULTS.mlxTtsModel),
+  MLX_TTS_STREAM: toggle(),
+  MLX_STT_MODEL: text(VOICE_DEFAULTS.mlxSttModel),
+})
 
+export const VoiceEnvSchema = SpeechEnvSchema.extend({
+  LLM_PROVIDER: provider(['anthropic', 'ollama'], VOICE_DEFAULTS.llmProvider),
+  ANTHROPIC_API_KEY: z.string().trim().optional(),
+  ANTHROPIC_MODEL: text(VOICE_DEFAULTS.anthropicModel),
+  OLLAMA_URL: url(VOICE_DEFAULTS.ollamaUrl),
+  OLLAMA_MODEL: text(VOICE_DEFAULTS.ollamaModel),
+  AVATAR_CONTROL: toggle(),
+}).refine((env) => env.LLM_PROVIDER !== 'anthropic' || Boolean(env.ANTHROPIC_API_KEY), {
+  error: 'ANTHROPIC_API_KEY is required unless LLM_PROVIDER is ollama',
+  path: ['ANTHROPIC_API_KEY'],
+})
+
+export type SpeechEnv = z.infer<typeof SpeechEnvSchema>
 export type VoiceEnv = z.infer<typeof VoiceEnvSchema>

@@ -1,9 +1,20 @@
 import { existsSync } from 'node:fs'
-import { VOICE_DEFAULTS, listSpeachesModels, resolveVoiceConfig } from '~engine'
+import { z } from 'zod'
+import { VOICE_DEFAULTS, type VoiceConfig, resolveVoiceConfig } from '~engine'
 
 if (existsSync('.env')) process.loadEnvFile('.env')
 
-const config = resolveVoiceConfig(process.env)
+function loadConfig(): VoiceConfig {
+  try {
+    return resolveVoiceConfig(process.env)
+  } catch (error) {
+    if (!(error instanceof z.ZodError)) throw error
+    console.error(`Invalid voice configuration.\n${z.prettifyError(error)}`)
+    process.exit(1)
+  }
+}
+
+const config = loadConfig()
 const failures: string[] = []
 
 async function request(url: string, init?: RequestInit): Promise<Response> {
@@ -30,37 +41,35 @@ async function step(label: string, run: () => Promise<string>) {
   }
 }
 
-async function setupSpeaches() {
-  const models = listSpeachesModels(config)
-  if (models.length === 0) return
-  const origin = (
-    config.stt.provider === 'speaches'
-      ? config.stt.baseURL
-      : config.tts.provider === 'speaches'
-        ? config.tts.baseURL
-        : ''
-  ).replace(/\/v1$/, '')
+async function setupSpeech() {
+  const { stt, tts } = config
 
-  let installed: string[] = []
-  await step('Speaches', async () => {
-    const body = (await (await request(`${origin}/v1/models`)).json()) as {
-      data?: Array<{ id: string }>
-    }
-    installed = (body.data ?? []).map((model) => model.id)
-    return `reachable at ${origin}`
+  await step('mlx-audio', async () => {
+    await request(`${tts.baseURL}/models`)
+    return `reachable at ${tts.baseURL.replace(/\/v1$/, '')}`
   })
   if (failures.length > 0) {
-    console.error('Start it with: docker compose up -d')
+    console.error('Start it in another terminal with: pnpm voice:mlx')
     return
   }
 
-  for (const model of models) {
-    await step(model, async () => {
-      if (installed.includes(model)) return 'already downloaded'
-      await request(`${origin}/v1/models/${model}`, { method: 'POST' })
-      return 'downloaded'
+  await step(stt.model, async () => {
+    await request(`${stt.baseURL}/models?model_name=${encodeURIComponent(stt.model)}`, {
+      method: 'POST',
+      signal: AbortSignal.timeout(VOICE_DEFAULTS.mlxLoadTimeoutMs),
     })
-  }
+    return 'downloaded and loaded'
+  })
+
+  await step(tts.model, async () => {
+    const response = await request(`${tts.baseURL}/audio/speech`, {
+      ...post({ model: tts.model, voice: tts.voice, input: 'Hello.', response_format: 'pcm' }),
+      signal: AbortSignal.timeout(VOICE_DEFAULTS.mlxLoadTimeoutMs),
+    })
+    const bytes = (await response.arrayBuffer()).byteLength
+    if (bytes === 0) throw new Error('the server returned no audio')
+    return `downloaded and loaded, test phrase returned ${bytes} bytes`
+  })
 }
 
 async function setupOllama() {
@@ -96,7 +105,7 @@ async function setupOllama() {
   })
 }
 
-await setupSpeaches()
+await setupSpeech()
 await setupOllama()
 
 if (failures.length > 0) process.exit(1)

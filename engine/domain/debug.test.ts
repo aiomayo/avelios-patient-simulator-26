@@ -14,7 +14,7 @@ import {
   turnResponseMs,
   turnSegments,
 } from '~engine/domain/debug'
-import { resolveTtsVoice, resolveVoiceConfig } from '~engine/domain/voice'
+import { resolveVoiceConfig } from '~engine/domain/voice'
 import { DebugMessageSchema, type DebugMetric, type DebugState } from '~engine/schemas/debug'
 
 const eou = (speechId: string, endOfUtteranceDelayMs = 400): DebugMetric => ({
@@ -63,43 +63,28 @@ function run(metrics: DebugMetric[], state: DebugState = EMPTY_DEBUG_STATE): Deb
 }
 
 describe('describePipeline', () => {
-  it('summarises the local stack with hosts instead of full URLs', () => {
-    const config = resolveVoiceConfig({})
-    expect(
-      describePipeline(config, resolveTtsVoice(config.tts, { sex: 'male', voice: 'am_michael' })),
-    ).toEqual({
+  it('summarises the stack with hosts instead of full URLs', () => {
+    expect(describePipeline(resolveVoiceConfig({ LLM_PROVIDER: 'ollama' }))).toEqual({
       stt: {
-        provider: 'speaches',
-        model: 'Systran/faster-whisper-base.en',
-        endpoint: 'localhost:8000',
+        provider: 'mlx',
+        model: 'mlx-community/nemotron-3.5-asr-streaming-0.6b-8bit',
+        endpoint: 'localhost:8001',
         language: 'en',
       },
       llm: { provider: 'ollama', model: 'vip-patient', endpoint: 'localhost:11434' },
       tts: {
-        provider: 'speaches',
-        model: 'speaches-ai/piper-en_US-hfc_male-medium',
-        endpoint: 'localhost:8000',
-        voice: 'hfc_male',
+        provider: 'mlx',
+        model: 'mlx-community/chatterbox-turbo-4bit',
+        endpoint: 'localhost:8001',
+        voice: 'default',
       },
     })
   })
 
   it('never includes the Anthropic key', () => {
-    const config = resolveVoiceConfig({
-      LLM_PROVIDER: 'anthropic',
-      ANTHROPIC_API_KEY: 'sk-secret',
-      STT_PROVIDER: 'livekit',
-      TTS_PROVIDER: 'livekit',
-    })
-    const pipeline = describePipeline(config, resolveTtsVoice(config.tts))
+    const pipeline = describePipeline(resolveVoiceConfig({ ANTHROPIC_API_KEY: 'sk-secret' }))
     expect(JSON.stringify(pipeline)).not.toContain('sk-secret')
     expect(pipeline.llm).toEqual({ provider: 'anthropic', model: 'claude-haiku-5-5' })
-    expect(pipeline.tts).toEqual({ provider: 'livekit', model: 'xai/tts-1', voice: 'eve' })
-    expect(pipeline.stt).toEqual({
-      provider: 'livekit',
-      model: 'deepgram/nova-3-medical',
-      language: 'en',
-    })
   })
 })
 
@@ -123,8 +108,8 @@ describe('DebugMessageSchema', () => {
 
 describe('applyDebugMessage', () => {
   it('stores the pipeline and runtime', () => {
-    const config = resolveVoiceConfig({})
-    const pipeline = describePipeline(config, resolveTtsVoice(config.tts))
+    const config = resolveVoiceConfig({ LLM_PROVIDER: 'ollama' })
+    const pipeline = describePipeline(config)
     const runtime = { agents: '1.11.0', node: 'v24.0.0', room: 'vip-a' }
     const state = applyDebugMessage(EMPTY_DEBUG_STATE, { kind: 'pipeline', pipeline, runtime })
     expect(state).toMatchObject({ pipeline, runtime, turns: [] })
@@ -328,8 +313,8 @@ describe('body debug messages', () => {
   })
 
   it('keeps the persona when a later pipeline message has none', () => {
-    const config = resolveVoiceConfig({ LLM_PROVIDER: 'anthropic', ANTHROPIC_API_KEY: 'k' })
-    const pipeline = describePipeline(config, resolveTtsVoice(config.tts))
+    const config = resolveVoiceConfig({ ANTHROPIC_API_KEY: 'k' })
+    const pipeline = describePipeline(config)
     const runtime = { agents: '1.11.0', node: 'v24.0.0', room: 'vip-a' }
     const persona = describePersona(
       { manner: 'Anxious.', avatar: { model: 'a.glb', rig: 'avaturn', mood: 'fear' } },
@@ -348,7 +333,7 @@ describe('body debug messages', () => {
 
 describe('describePersona', () => {
   it('falls back to a neutral patient without a case', () => {
-    expect(describePersona(undefined, resolveVoiceConfig({}))).toEqual({
+    expect(describePersona(undefined, resolveVoiceConfig({ LLM_PROVIDER: 'ollama' }))).toEqual({
       mood: 'neutral',
       manner: undefined,
       bodyControl: false,

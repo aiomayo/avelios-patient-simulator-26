@@ -15,11 +15,12 @@ describe('buildPatientInstructions', () => {
     }
   })
 
-  it('asks for sound markers only when the voice is expressive', () => {
+  it('lists the sounds the voice can make', () => {
     const [patientCase] = PATIENT_CASES
     if (!patientCase) throw new Error('no cases')
-    expect(buildPatientInstructions(patientCase)).not.toContain('sound markers')
-    expect(buildPatientInstructions(patientCase, { expressive: true })).toContain('sound markers')
+    const prompt = buildPatientInstructions(patientCase)
+    expect(prompt).toContain('[cough]')
+    expect(prompt).toContain('[clear throat]')
   })
 
   it('explains body control only when the avatar can be moved', () => {

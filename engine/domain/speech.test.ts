@@ -66,6 +66,29 @@ describe('createSpokenTextFilter', () => {
   })
 })
 
+describe('createSpokenTextFilter with sound tags', () => {
+  const speak = (chunks: string[]) => {
+    const filter = createSpokenTextFilter(['cough', 'clear throat'])
+    return chunks.map((chunk) => filter.push(chunk)).join('') + filter.flush()
+  }
+
+  it('keeps a known tag and still removes other directions', () => {
+    expect(speak(['It started last week. [cough] Sorry. [pauses] *winces* Go on.'])).toBe(
+      'It started last week. [cough] Sorry. Go on.',
+    )
+  })
+
+  it('keeps a tag that is split across chunks and normalises its spelling', () => {
+    expect(speak(['[Clear', '  Throat', '] Yes.'])).toBe('[clear throat] Yes.')
+  })
+
+  it('removes every tag when none is allowed', () => {
+    expect(stripStageDirections('[cough] Sorry. It hurts [sigh] here.')).toBe(
+      'Sorry. It hurts here.',
+    )
+  })
+})
+
 describe('collapseRepetition', () => {
   it('collapses a looping phrase from the recogniser', () => {
     const looped = `Okay. ${Array.from({ length: 27 }, () => 'All right.').join(' ')}`

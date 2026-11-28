@@ -1,5 +1,7 @@
 import type {
+  BufferGeometry,
   Euler,
+  Material,
   Mesh,
   Object3D,
   PerspectiveCamera,
@@ -29,6 +31,9 @@ const TURN = { Neck: 0.3, Head: 0.5 } as const
 const EYE_TURN = 0.7
 const BLINK_MS = 170
 const BLINK_GAP_MS = [1800, 4600] as const
+const IDLE_TIMEOUT_MS = 1500
+const IDLE_FALLBACK_MS = 200
+const LINGER_MS = 30_000
 
 const EYE_MORPHS = [
   'eyeLookOutLeft',
@@ -75,6 +80,7 @@ interface Studio {
   turn: Quaternion
   seat: (root: Object3D) => Sitter
   closed: boolean
+  queue: Promise<unknown>
 }
 
 interface Portrait {
@@ -98,6 +104,7 @@ let frame = 0
 let running = false
 let lastTick = 0
 let blinkTimer = 0
+let lingerTimer = 0
 
 function isCalm(): boolean {
   return calm.some((query) => query.matches)
@@ -105,6 +112,55 @@ function isCalm(): boolean {
 
 function between([low, high]: readonly [number, number]): number {
   return low + Math.random() * (high - low)
+}
+
+function idle(): Promise<void> {
+  return new Promise((resolve) => {
+    if (typeof requestIdleCallback === 'function') {
+      requestIdleCallback(() => resolve(), { timeout: IDLE_TIMEOUT_MS })
+    } else {
+      window.setTimeout(resolve, IDLE_FALLBACK_MS)
+    }
+  })
+}
+
+function nextFrame(): Promise<void> {
+  return new Promise((resolve) => requestAnimationFrame(() => resolve()))
+}
+
+function textures(material: Material): Texture[] {
+  return (Object.values(material) as unknown[]).filter(
+    (value): value is Texture => (value as Texture | null)?.isTexture === true,
+  )
+}
+
+function prune(mesh: Mesh, pruned: Map<BufferGeometry, EyeMorph[]>) {
+  const names = mesh.morphTargetDictionary
+  const influences = mesh.morphTargetInfluences
+  if (!names || !influences) return
+  const { geometry } = mesh
+  let kept = pruned.get(geometry)
+  if (!kept) {
+    kept = EYE_MORPHS.filter((name) => names[name] !== undefined)
+    const order = kept.map((name) => names[name] as number)
+    geometry.morphAttributes =
+      kept.length === 0
+        ? {}
+        : Object.fromEntries(
+            Object.entries(geometry.morphAttributes).map(([key, list]) => [
+              key,
+              order.flatMap((index) => list?.[index] ?? []),
+            ]),
+          )
+    pruned.set(geometry, kept)
+  }
+  if (kept.length === 0) {
+    mesh.morphTargetDictionary = undefined
+    mesh.morphTargetInfluences = undefined
+    return
+  }
+  mesh.morphTargetInfluences = kept.map((name) => influences[names[name] as number] ?? 0)
+  mesh.morphTargetDictionary = Object.fromEntries(kept.map((name, index) => [name, index]))
 }
 
 async function open(): Promise<Studio> {
@@ -162,8 +218,10 @@ async function open(): Promise<Studio> {
     }
 
     const morphs = new Map<EyeMorph, MorphSlot[]>(EYE_MORPHS.map((name) => [name, []]))
+    const pruned = new Map<BufferGeometry, EyeMorph[]>()
     root.traverse((node) => {
       node.frustumCulled = false
+      if ((node as Mesh).isMesh) prune(node as Mesh, pruned)
       const { morphTargetDictionary: names, morphTargetInfluences: influences } = node as Mesh
       if (!names || !influences) return
       for (const [name, slots] of morphs) {
@@ -185,7 +243,36 @@ async function open(): Promise<Studio> {
     turn: new three.Quaternion(),
     seat,
     closed: false,
+    queue: Promise.resolve(),
   }
+}
+
+function enqueue<T>(room: Studio, task: () => Promise<T>): Promise<T> {
+  const run = room.queue.then(idle).then(() => {
+    if (room.closed) throw new Error('Studio closed')
+    return task()
+  })
+  room.queue = run.catch(() => undefined)
+  return run
+}
+
+async function warm(room: Studio, sitter: Sitter): Promise<Sitter> {
+  room.camera.position.copy(sitter.eye)
+  room.camera.lookAt(sitter.focus)
+  await room.renderer.compileAsync(sitter.scene, room.camera)
+  const pending = new Set<Texture>()
+  sitter.scene.traverse((node) => {
+    const mesh = node as Mesh
+    if (!mesh.isMesh) return
+    for (const material of [mesh.material].flat())
+      for (const texture of textures(material)) pending.add(texture)
+  })
+  for (const texture of pending) {
+    if (room.closed) break
+    await nextFrame()
+    room.renderer.initTexture(texture)
+  }
+  return sitter
 }
 
 function discard(scene: Scene) {
@@ -194,9 +281,7 @@ function discard(scene: Scene) {
     if (!mesh.isMesh) return
     mesh.geometry.dispose()
     for (const material of [mesh.material].flat()) {
-      for (const value of Object.values(material) as unknown[]) {
-        const texture = value as Texture | null
-        if (!texture?.isTexture) continue
+      for (const texture of textures(material)) {
         const image: unknown = texture.image
         if (image instanceof ImageBitmap) image.close()
         texture.dispose()
@@ -340,19 +425,32 @@ async function close(pending: Promise<Studio>) {
 function sit(room: Studio, model: string): Promise<Sitter> {
   let sitter = room.sitters.get(model)
   if (!sitter) {
-    sitter = room.loader.loadAsync(avatarUrl(model)).then((gltf) => room.seat(gltf.scene))
+    sitter = enqueue(room, async () => {
+      const gltf = await room.loader.loadAsync(avatarUrl(model))
+      return warm(room, room.seat(gltf.scene))
+    })
     room.sitters.set(model, sitter)
+    sitter.catch(() => {
+      if (room.sitters.get(model) === sitter) room.sitters.delete(model)
+    })
   }
   return sitter
 }
 
-async function hang(portrait: Portrait) {
-  portraits.add(portrait)
+function linger() {
+  window.clearTimeout(lingerTimer)
+  lingerTimer = window.setTimeout(() => {
+    if (portraits.size === 0 && opening) close(opening).catch(() => undefined)
+  }, LINGER_MS)
+}
+
+function enter(): Promise<Studio> {
+  window.clearTimeout(lingerTimer)
   if (!opening) {
     calm = ['(prefers-reduced-motion: reduce)', '(hover: none)'].map((query) =>
       window.matchMedia(query),
     )
-    opening = open()
+    opening = idle().then(open)
     window.addEventListener('pointermove', follow, { passive: true })
     document.documentElement.addEventListener('pointerleave', release)
     const pending = opening
@@ -365,7 +463,12 @@ async function hang(portrait: Portrait) {
       })
       .catch(() => undefined)
   }
-  const room = await opening
+  return opening
+}
+
+async function hang(portrait: Portrait) {
+  portraits.add(portrait)
+  const room = await enter()
   const sitter = await sit(room, portrait.model)
   if (room.closed || studio !== room || !portraits.has(portrait)) return
   portrait.sitter = sitter
@@ -374,7 +477,14 @@ async function hang(portrait: Portrait) {
 
 function unhang(portrait: Portrait) {
   portraits.delete(portrait)
-  if (portraits.size === 0 && opening) close(opening).catch(() => undefined)
+  if (portraits.size === 0) linger()
+}
+
+export async function warmPortraits(models: readonly string[]) {
+  if (!import.meta.client || models.length === 0) return
+  const room = await enter()
+  if (portraits.size === 0) linger()
+  await Promise.allSettled([...new Set(models)].map((model) => sit(room, model)))
 }
 
 export function usePortrait(

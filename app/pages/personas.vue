@@ -265,6 +265,12 @@ async function reload() {
 const first = keys.value[0]
 if (first) show(first, 'slide-left')
 
+onMounted(() => {
+  const current = draft.value?.avatar.model
+  const models = store.personas.map((persona) => persona.avatar.model).filter(Boolean)
+  warmPortraits(current ? [current, ...models] : models).catch(() => undefined)
+})
+
 defineShortcuts({
   arrowleft: () => step(-1),
   arrowright: () => step(1),

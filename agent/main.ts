@@ -7,7 +7,7 @@ import {
   cli,
   defineAgent,
   inference,
-  type llm,
+  llm,
   log,
   type stt,
   version,
@@ -18,10 +18,14 @@ import * as openai from '@livekit/agents-plugin-openai'
 import OpenAI from 'openai'
 import { z } from 'zod'
 import {
+  BODY_TOOL_DESCRIPTION,
+  BODY_TOOL_NAME,
+  BodyToolSchema,
   DebugMessageSchema,
   PATIENT_INSTRUCTIONS,
   type DebugMessage,
   type LlmConfig,
+  type ToolSpeechLedger,
   type SpeechVoice,
   type SttConfig,
   type TtsConfig,
@@ -32,15 +36,19 @@ import {
   buildSttVocabulary,
   collapseRepetition,
   createSpokenTextFilter,
+  createToolSpeechLedger,
+  describeBody,
   describePersona,
   describePipeline,
   getCase,
+  initialBody,
+  moveBody,
   resolveTtsVoice,
   resolveTurnHandling,
   resolveVoiceConfig,
   toReplyDebugMessage,
 } from '~engine'
-import { APP_NAME, CASE_ATTRIBUTE, DEBUG_TOPIC } from '~shared/constants'
+import { APP_NAME, BODY_RPC_METHOD, CASE_ATTRIBUTE, DEBUG_TOPIC } from '~shared/constants'
 
 if (existsSync('.env')) process.loadEnvFile('.env')
 
@@ -72,6 +80,7 @@ const config = loadVoiceConfig()
 
 const SPEACHES_API_KEY = 'speaches'
 const OLLAMA_API_KEY = 'ollama'
+const BODY_RPC_TIMEOUT_MS = 3000
 
 const speachesBaseURL =
   config.stt.provider === 'speaches'
@@ -146,6 +155,13 @@ function createTts(tts: TtsConfig, { model, voice }: SpeechVoice) {
 }
 
 class PatientAgent extends voice.Agent {
+  readonly #ledger: ToolSpeechLedger
+
+  constructor(options: voice.AgentOptions<unknown>, ledger: ToolSpeechLedger) {
+    super(options)
+    this.#ledger = ledger
+  }
+
   override async sttNode(
     audio: Parameters<voice.Agent['sttNode']>[0],
     modelSettings: voice.ModelSettings,
@@ -175,18 +191,22 @@ class PatientAgent extends voice.Agent {
     const source = await voice.Agent.default.llmNode(this, chatCtx, toolCtx, modelSettings)
     if (!source) return null
     const filter = createSpokenTextFilter()
+    const reply = this.#ledger.reply()
     let lastId = ''
     return source.pipeThrough(
       new TransformStream<llm.ChatChunk | string, llm.ChatChunk | string>({
         transform(chunk, controller) {
           if (typeof chunk === 'string') {
             const text = filter.push(chunk)
+            reply.heard(text)
             if (text) controller.enqueue(text)
             return
           }
           lastId = chunk.id
+          for (const call of chunk.delta?.toolCalls ?? []) reply.called(call.callId)
           if (chunk.delta?.content === undefined) return controller.enqueue(chunk)
           const content = filter.push(chunk.delta.content)
+          reply.heard(content)
           if (content || chunk.delta.toolCalls?.length || chunk.usage) {
             controller.enqueue({ ...chunk, delta: { ...chunk.delta, content } })
           }
@@ -212,6 +232,33 @@ export default defineAgent({
         ?.sendText(JSON.stringify(message), { topic: DEBUG_TOPIC })
         .catch((error: unknown) => log().warn({ error }, 'debug message not sent'))
     }
+
+    const ledger = createToolSpeechLedger()
+    let body = initialBody(patientCase?.avatar.mood ?? 'neutral')
+    const tools = config.avatarControl
+      ? {
+          [BODY_TOOL_NAME]: llm.tool({
+            description: BODY_TOOL_DESCRIPTION,
+            parameters: BodyToolSchema,
+            execute: async ({ reason, ...command }, { toolCallId }) => {
+              const move = moveBody(body, command)
+              body = move.body
+              publishDebug({ kind: 'body', source: 'llm', reason, command, move })
+              await ctx.room.localParticipant
+                ?.performRpc({
+                  destinationIdentity: participant.identity,
+                  method: BODY_RPC_METHOD,
+                  payload: JSON.stringify(move),
+                  responseTimeout: BODY_RPC_TIMEOUT_MS,
+                })
+                .catch((error: unknown) => log().warn({ error }, 'body move not delivered'))
+              return new llm.ToolResult(describeBody(move.body, move.moment), {
+                replyRequired: !ledger.spokeBefore(toolCallId),
+              })
+            },
+          }),
+        }
+      : undefined
 
     const expressive = config.tts.provider === 'livekit'
     const speechVoice = resolveTtsVoice(config.tts, patientCase)
@@ -276,11 +323,18 @@ export default defineAgent({
     })
 
     await session.start({
-      agent: new PatientAgent({
-        instructions: patientCase
-          ? buildPatientInstructions(patientCase, { expressive })
-          : PATIENT_INSTRUCTIONS,
-      }),
+      agent: new PatientAgent(
+        {
+          instructions: patientCase
+            ? buildPatientInstructions(patientCase, {
+                expressive,
+                body: config.avatarControl ? body : undefined,
+              })
+            : PATIENT_INSTRUCTIONS,
+          tools,
+        },
+        ledger,
+      ),
       room: ctx.room,
     })
 

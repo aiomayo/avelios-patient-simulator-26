@@ -4,7 +4,7 @@ import { resolveVoiceConfig } from '~engine/domain/voice'
 describe('resolveVoiceConfig', () => {
   it('uses local ollama and speaches defaults when nothing is set', () => {
     expect(resolveVoiceConfig({})).toEqual({
-      llm: { provider: 'ollama', baseURL: 'http://localhost:11434/v1', model: 'llama3.2' },
+      llm: { provider: 'ollama', baseURL: 'http://localhost:11434/v1', model: 'llama3.2:1b' },
       stt: {
         baseURL: 'http://localhost:8000/v1',
         model: 'Systran/faster-whisper-base.en',
@@ -27,7 +27,7 @@ describe('resolveVoiceConfig', () => {
     expect(config.llm).toEqual({
       provider: 'ollama',
       baseURL: 'http://localhost:11434/v1',
-      model: 'llama3.2',
+      model: 'llama3.2:1b',
     })
     expect(config.stt.baseURL).toBe('http://speaches:8000/v1')
   })

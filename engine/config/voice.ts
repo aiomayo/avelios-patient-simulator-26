@@ -1,7 +1,7 @@
 export const VOICE_DEFAULTS = {
   llmProvider: 'ollama',
   ollamaUrl: 'http://localhost:11434',
-  ollamaModel: 'llama3.2',
+  ollamaModel: 'llama3.2:1b',
   anthropicModel: 'claude-opus-5-5',
   speachesUrl: 'http://localhost:8000',
   sttModel: 'Systran/faster-whisper-base.en',

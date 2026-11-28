@@ -39,11 +39,11 @@ The agent listens, thinks and speaks with local models by default:
 | -------------- | ------------------ | ---------------------------------- |
 | Voice activity | the agent (Silero) | bundled with `@livekit/agents`     |
 | Speech to text | Speaches in Docker | `Systran/faster-whisper-base.en`   |
-| LLM            | Ollama             | `llama3.2` (3B)                    |
+| LLM            | Ollama             | `llama3.2:1b`                      |
 | Text to speech | Speaches in Docker | `speaches-ai/Kokoro-82M-v1.0-ONNX` |
 
 ```bash
-ollama pull llama3.2
+ollama pull llama3.2:1b
 docker compose up -d
 curl -X POST http://localhost:8000/v1/models/Systran/faster-whisper-base.en
 curl -X POST http://localhost:8000/v1/models/speaches-ai/Kokoro-82M-v1.0-ONNX

@@ -1,5 +1,6 @@
 import { AccessToken } from 'livekit-server-sdk'
-import { getCase } from '~engine/domain/case'
+import { getDatabase } from '~database/client'
+import { findPersona } from '~database/personas'
 import { CASE_ATTRIBUTE } from '~shared/constants'
 import { LiveKitTokenRequestSchema } from '~shared/schemas'
 import type { LiveKitTokenResponse } from '~shared/types'
@@ -18,7 +19,7 @@ export default defineEventHandler(async (event): Promise<LiveKitTokenResponse> =
 
   const { room, identity, caseId } = await readValidatedBody(event, LiveKitTokenRequestSchema.parse)
 
-  if (caseId && !getCase(caseId)) {
+  if (caseId && !findPersona(getDatabase(), caseId)) {
     throw createError({ statusCode: 404, statusMessage: `Unknown case "${caseId}"` })
   }
 

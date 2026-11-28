@@ -40,13 +40,14 @@ import {
   describeBody,
   describePersona,
   describePipeline,
-  getCase,
   initialBody,
   moveBody,
   resolveTurnHandling,
   resolveVoiceConfig,
   toReplyDebugMessage,
 } from '~engine'
+import { getDatabase } from '~database/client'
+import { findPersona } from '~database/personas'
 import { APP_NAME, BODY_RPC_METHOD, CASE_ATTRIBUTE, DEBUG_TOPIC } from '~shared/constants'
 import { SpeechTTS } from './speechTts'
 import { warmOllama, warmSpeech } from './warmup'
@@ -242,7 +243,8 @@ export default defineAgent({
   entry: async (ctx: JobContext) => {
     await ctx.connect()
     const participant = await ctx.waitForParticipant()
-    const patientCase = getCase(participant.attributes[CASE_ATTRIBUTE])
+    const caseId = participant.attributes[CASE_ATTRIBUTE]
+    const patientCase = caseId ? findPersona(getDatabase(), caseId) : undefined
     log().info(`agent joined ${ctx.room.name} as ${patientCase?.id ?? 'default patient'}`)
 
     if (config.llm.provider === 'ollama') void warmOllama(config.llm)

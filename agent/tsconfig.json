@@ -14,8 +14,15 @@
     "paths": {
       "~engine": ["../engine/index.ts"],
       "~engine/*": ["../engine/*"],
-      "~shared/*": ["../shared/*"]
+      "~shared/*": ["../shared/*"],
+      "~database/*": ["../database/*"]
     }
   },
-  "include": ["./**/*.ts", "../engine/**/*.ts", "../shared/**/*.ts", "../scripts/**/*.ts"]
+  "include": [
+    "./**/*.ts",
+    "../engine/**/*.ts",
+    "../shared/**/*.ts",
+    "../database/**/*.ts",
+    "../scripts/**/*.ts"
+  ]
 }

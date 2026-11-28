@@ -10,6 +10,10 @@ export const CHECKLIST_CATEGORIES = [
   'perspective',
 ] as const
 
+export const PATIENT_SEXES = ['female', 'male'] as const
+
+export const CASE_DIFFICULTIES = ['foundation', 'intermediate', 'advanced'] as const
+
 export const ChecklistCategorySchema = z.enum(CHECKLIST_CATEGORIES)
 
 export const ChecklistItemSchema = z.object({
@@ -31,10 +35,10 @@ export const CaseSummarySchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
   age: z.number().int().positive(),
-  sex: z.enum(['female', 'male']),
+  sex: z.enum(PATIENT_SEXES),
   occupation: z.string().min(1),
   setting: z.string().min(1),
-  difficulty: z.enum(['foundation', 'intermediate', 'advanced']),
+  difficulty: z.enum(CASE_DIFFICULTIES),
   minutes: z.number().int().positive(),
   avatar: AvatarSchema,
 })

@@ -17,5 +17,5 @@
       "~shared/*": ["../shared/*"]
     }
   },
-  "include": ["./**/*.ts", "../engine/**/*.ts", "../shared/**/*.ts"]
+  "include": ["./**/*.ts", "../engine/**/*.ts", "../shared/**/*.ts", "../scripts/**/*.ts"]
 }

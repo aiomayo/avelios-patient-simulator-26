@@ -9,7 +9,7 @@
     "dev:web": "nuxt dev",
     "dev:agent": "tsx watch --tsconfig agent/tsconfig.json agent/main.ts dev",
     "dev:speech": "tsx --tsconfig agent/tsconfig.json scripts/speech-server.ts",
-    "avatars": "node scripts/fetch-avatars.mjs",
+    "avatars": "tsx --tsconfig agent/tsconfig.json scripts/fetch-avatars.ts",
     "build": "nuxt build",
     "postinstall": "nuxt prepare",
     "test": "vitest run",

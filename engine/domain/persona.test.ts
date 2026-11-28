@@ -1,21 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { PATIENT_CASES } from '~engine/config/cases'
-import {
-  blankCase,
-  caseIdFromName,
-  caseIssues,
-  listCases,
-  tidyCase,
-  uniqueSlug,
-} from '~engine/domain/persona'
+import { blankCase, caseIdFromName, caseIssues, tidyCase, uniqueSlug } from '~engine/domain/persona'
 import { INSTRUMENT_IDS } from '~engine/schemas/instrument'
-
-describe('listCases', () => {
-  it('returns every case in full', () => {
-    expect(listCases()).toEqual(PATIENT_CASES)
-    expect(listCases()[0]?.diagnosis).toBeTruthy()
-  })
-})
 
 describe('blankCase', () => {
   it('has one vital per instrument and one line to start writing on', () => {

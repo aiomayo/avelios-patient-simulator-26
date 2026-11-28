@@ -31,7 +31,17 @@ Steps that are already done are skipped, so later starts go straight to the serv
 - **LiveKit Cloud.** Sign in at <https://cloud.livekit.io>, create a project and, in the project settings under API Keys, create a key. That gives `LIVEKIT_URL` (`wss://<project>.livekit.cloud`), `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET`.
 - **Anthropic.** `ANTHROPIC_API_KEY` from <https://console.anthropic.com>. Not needed with Ollama.
 
-`DATABASE_URL` is not used yet.
+### Database
+
+Personas are stored in SQLite (better-sqlite3 with Drizzle). `DATABASE_URL` points to the file and
+defaults to `.data/vip.sqlite`.
+
+When the web server starts it applies pending migrations from `drizzle/`. If the persona table is
+empty it then seeds the default cases from `engine/config/cases.ts`. After that the database owns the
+data: edits and deletions from the persona editor persist, and deleted defaults are not seeded again.
+To start over, delete the database file. The agent reads from the same file.
+
+After changing `database/schema.ts`, run `pnpm db:generate` and commit the new migration.
 
 ### Voice pipeline
 
@@ -71,6 +81,7 @@ pnpm dev:setup    # only the setup step
 pnpm dev:web      # only the Nuxt dev server on http://localhost:3000
 pnpm dev:agent    # only the agent worker, in watch mode
 pnpm dev:speech   # only the speech server
+pnpm db:generate  # generate a migration after changing database/schema.ts
 pnpm build        # production build into .output/
 pnpm test         # Vitest
 pnpm lint         # ESLint and Oxfmt check
@@ -81,6 +92,11 @@ pnpm exec oxfmt   # format all files
 ## API
 
 `GET /api/health` returns `{ "status": "ok", "time": "<ISO date>" }`.
+
+`GET /api/cases` returns the student-facing summaries of every persona. `GET /api/personas` returns
+the full personas for the editor. `PUT /api/personas/:id` creates or replaces one persona. The body
+must be a valid persona whose `id` matches the URL, otherwise the route returns 400.
+`DELETE /api/personas/:id` returns 204, or 404 for an unknown id.
 
 `POST /api/livekit/token` takes `{ "room": string, "identity": string }` and returns `{ "token", "url" }`. An invalid body returns 400, missing LiveKit keys return 503.
 
@@ -99,8 +115,10 @@ app/      Nuxt frontend (Nuxt UI, Pinia)
 server/   Nitro API routes
 shared/   types, constants and schemas used everywhere
 engine/   pure business logic: schemas/, domain/, config/
+database/ SQLite schema, client, migrations runner and persona repository
+drizzle/  generated migrations
 agent/    LiveKit Agents worker with its own tsconfig
 scripts/  setup, avatar download and the speech server launcher
 ```
 
-The `~engine` and `~shared` aliases are defined in `nuxt.config.ts`, `agent/tsconfig.json` and `vitest.config.ts`. Change all three together.
+The `~engine`, `~shared` and `~database` aliases are defined in `nuxt.config.ts`, `agent/tsconfig.json` and `vitest.config.ts`. Change all three together.

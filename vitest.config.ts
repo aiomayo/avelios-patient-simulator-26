@@ -6,10 +6,11 @@ export default defineConfig({
     alias: {
       '~engine': fileURLToPath(new URL('./engine', import.meta.url)),
       '~shared': fileURLToPath(new URL('./shared', import.meta.url)),
+      '~database': fileURLToPath(new URL('./database', import.meta.url)),
     },
   },
   test: {
-    include: ['engine/**/*.test.ts', 'shared/**/*.test.ts'],
+    include: ['engine/**/*.test.ts', 'shared/**/*.test.ts', 'database/**/*.test.ts'],
     environment: 'node',
   },
 })

@@ -164,7 +164,6 @@ function retry() {
 }
 
 async function toggleMute() {
-  if (store.phase !== 'live') return
   await driver.setMuted(!store.muted)
 }
 

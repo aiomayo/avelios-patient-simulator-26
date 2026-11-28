@@ -41,6 +41,7 @@ export function useInterviewRoom(): InterviewDriver {
   const debug = useDebugStore()
   let livekit: Promise<LiveKit> | null = null
   let room: Room | null = null
+  let micReady = false
   let stopped = false
   let phaseBeforeReconnect: InterviewPhase = 'live'
   let patientMeter: Meter | null = null
@@ -82,6 +83,7 @@ export function useInterviewRoom(): InterviewDriver {
     await Promise.allSettled(meters.map((meter) => meter?.cleanup()))
     const current = room
     room = null
+    micReady = false
     await current?.disconnect()
   }
 
@@ -223,8 +225,12 @@ export function useInterviewRoom(): InterviewDriver {
       debug.session = { room: name, identity, server: hostOf(url), simulated: false }
 
       await next.connect(url, token)
-      await next.localParticipant.setMicrophoneEnabled(true)
+      await next.localParticipant.setMicrophoneEnabled(!store.muted)
       if (stopped) return
+      micReady = true
+      if (next.localParticipant.isMicrophoneEnabled === store.muted) {
+        await next.localParticipant.setMicrophoneEnabled(!store.muted)
+      }
 
       store.audioBlocked = !next.canPlaybackAudio
       store.setPhase('waiting')
@@ -240,10 +246,10 @@ export function useInterviewRoom(): InterviewDriver {
   }
 
   async function setMuted(muted: boolean) {
-    if (!room) return
+    store.muted = muted
+    if (!room || !micReady) return
     try {
       await room.localParticipant.setMicrophoneEnabled(!muted)
-      store.muted = muted
     } catch (error) {
       await abort(toFailure(error))
     }

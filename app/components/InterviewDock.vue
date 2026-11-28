@@ -53,11 +53,10 @@
         <button
           ref="mic"
           type="button"
-          class="mic focus-ring grid size-12 place-items-center rounded-full disabled:opacity-40"
+          class="mic focus-ring grid size-12 place-items-center rounded-full"
           :class="muted ? 'bg-inverted text-inverted' : 'text-student'"
           :aria-pressed="muted"
           :aria-label="muted ? 'Unmute microphone' : 'Mute microphone'"
-          :disabled="!live"
           @click="emit('toggleMute')"
         >
           <UIcon :name="muted ? 'i-lucide-mic-off' : 'i-lucide-mic'" class="size-5" />

@@ -1,8 +1,5 @@
 <template>
-  <div
-    v-if="patient"
-    class="mx-auto flex min-h-dvh max-w-5xl flex-col px-5 pt-16 pb-6 sm:px-8 lg:h-dvh"
-  >
+  <div v-if="patient" class="mx-auto max-w-5xl px-5 pt-16 pb-16 sm:px-8">
     <header class="flex flex-wrap items-center justify-between gap-x-8 gap-y-5">
       <div class="flex min-w-0 items-center gap-5">
         <PatientAvatar :name="patient.name" :avatar="patient.avatar" size="lg" />
@@ -27,71 +24,72 @@
       </nav>
     </header>
 
-    <dl
-      class="mt-6 grid grid-cols-2 gap-y-4 border-y border-hairline py-4 md:grid-cols-4"
-      aria-label="Interview statistics"
-    >
-      <div
-        v-for="tile in tiles"
-        :key="tile.label"
-        class="border-hairline md:px-6 md:not-first:border-l md:first:pl-0"
-      >
-        <dt class="label">{{ tile.label }}</dt>
-        <dd class="numeric mt-1 text-2xl font-semibold tracking-tight">{{ tile.value }}</dd>
-        <dd class="label">{{ tile.note }}</dd>
-      </div>
-    </dl>
+    <DiagnosisReview
+      class="mt-10"
+      :status="diagnosisStatus"
+      :report="store.diagnosisReview"
+      :error="diagnosisError"
+      @retry="reviewDiagnosis"
+    />
 
-    <section v-if="review" aria-label="Measurements">
-      <dl class="grid grid-cols-2 gap-y-4 border-b border-hairline py-4 md:grid-cols-4">
-        <div
-          v-for="item in review"
-          :key="item.instrument"
-          class="border-hairline md:px-6 md:not-first:border-l md:first:pl-0"
+    <div class="mt-12 grid gap-10">
+      <section aria-labelledby="conversation-title">
+        <h2 id="conversation-title" class="font-semibold tracking-tight">Conversation</h2>
+        <dl
+          class="mt-3 grid grid-cols-2 gap-x-6 gap-y-5 border-t border-hairline pt-4 sm:grid-cols-4"
         >
-          <dt class="label">{{ item.label }}</dt>
-          <dd class="numeric mt-1 text-2xl font-semibold tracking-tight whitespace-nowrap">
-            <template v-if="item.reading">
-              {{ item.reading.value }}
-              <span class="text-xs font-normal text-muted">{{ item.reading.unit }}</span>
-            </template>
-            <template v-else>
-              <span class="text-dimmed" aria-hidden="true">–</span>
-              <span class="sr-only">Not measured</span>
-            </template>
-          </dd>
-          <dd class="label mt-1">
-            <UTooltip :text="item.rationale">
-              <span class="inline-flex items-center gap-1.5" tabindex="0">
-                <UIcon
-                  :name="VERDICT_LOOKS[item.verdict].icon"
-                  class="size-4 shrink-0"
-                  :class="VERDICT_LOOKS[item.verdict].tone"
-                />
-                {{ VITAL_VERDICT_LABELS[item.verdict] }}
-              </span>
-            </UTooltip>
-          </dd>
-        </div>
-      </dl>
-    </section>
+          <div v-for="tile in tiles" :key="tile.label">
+            <dt class="label">{{ tile.label }}</dt>
+            <dd class="numeric mt-1 text-2xl font-semibold tracking-tight">{{ tile.value }}</dd>
+            <dd class="label">{{ tile.note }}</dd>
+          </div>
+        </dl>
+      </section>
 
-    <div
-      class="mt-5 grid min-h-0 flex-1 gap-x-10 gap-y-6 lg:grid-cols-[3fr_2fr] lg:grid-rows-[minmax(0,1fr)]"
-    >
-      <DiagnosisReview
-        class="min-h-0 lg:overflow-y-auto lg:[scrollbar-width:none]"
-        :status="diagnosisStatus"
-        :report="store.diagnosisReview"
-        :error="diagnosisError"
-        @retry="reviewDiagnosis"
-      />
-      <TranscriptStream class="-mx-2 h-[28rem] lg:-mt-5 lg:h-auto" :entries="transcript">
-        <template #empty>
-          <p class="text-sm text-muted">Nothing was said in this consultation.</p>
-        </template>
-      </TranscriptStream>
+      <section v-if="review" aria-labelledby="vitals-title">
+        <h2 id="vitals-title" class="font-semibold tracking-tight">Vitals</h2>
+        <dl
+          class="mt-3 grid grid-cols-2 gap-x-6 gap-y-5 border-t border-hairline pt-4 sm:grid-cols-4"
+        >
+          <div v-for="item in review" :key="item.instrument">
+            <dt class="label">{{ item.label }}</dt>
+            <dd class="numeric mt-1 text-2xl font-semibold tracking-tight whitespace-nowrap">
+              <template v-if="item.reading">
+                {{ item.reading.value }}
+                <span class="text-xs font-normal text-muted">{{ item.reading.unit }}</span>
+              </template>
+              <template v-else>
+                <span class="text-dimmed" aria-hidden="true">–</span>
+                <span class="sr-only">Not measured</span>
+              </template>
+            </dd>
+            <dd class="label">
+              <UTooltip :text="item.rationale">
+                <span class="inline-flex items-center gap-1" tabindex="0">
+                  <UIcon
+                    :name="VERDICT_LOOKS[item.verdict].icon"
+                    class="size-3.5 shrink-0"
+                    :class="VERDICT_LOOKS[item.verdict].tone"
+                  />
+                  {{ VITAL_VERDICT_LABELS[item.verdict] }}
+                </span>
+              </UTooltip>
+            </dd>
+          </div>
+        </dl>
+      </section>
     </div>
+
+    <section class="mt-12" aria-labelledby="transcript-title">
+      <div class="flex items-baseline justify-between gap-4 border-b border-hairline pb-3">
+        <h2 id="transcript-title" class="font-semibold tracking-tight">Transcript</h2>
+        <p class="label">
+          {{ transcript.length }} {{ transcript.length === 1 ? 'line' : 'lines' }}
+        </p>
+      </div>
+      <TranscriptLines v-if="transcript.length" class="mt-6" :entries="transcript" />
+      <p v-else class="mt-6 text-sm text-muted">Nothing was said in this consultation.</p>
+    </section>
   </div>
 </template>
 

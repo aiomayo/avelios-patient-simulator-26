@@ -2,7 +2,7 @@
   <section class="flex min-h-0 flex-col" aria-label="Transcript">
     <div
       ref="scroller"
-      class="focus-ring min-h-0 flex-1 overflow-y-auto px-2 py-6 [mask-image:linear-gradient(to_bottom,transparent,#000_1.5rem,#000_calc(100%-1.5rem),transparent)]"
+      class="focus-ring min-h-0 flex-1 overflow-y-auto px-2 py-6 [scrollbar-width:none] [mask-image:linear-gradient(to_bottom,transparent,#000_1.5rem,#000_calc(100%-1.5rem),transparent)]"
       role="log"
       aria-live="polite"
       tabindex="0"

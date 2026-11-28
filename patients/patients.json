@@ -1,0 +1,136 @@
+{
+  "patients": [
+    {
+      "id": "gertrud-stroke",
+      "first_name": "Gertrud",
+      "last_name": "Müller",
+      "age": "78",
+      "sex": "female",
+
+      "chattiness": "0.5",
+      "friendliness": "0.6",
+      "pain": "0.8",
+      "exaggeration": "-0.1",
+
+      "pre-existing_conditions": [
+        {
+          "content": "high blood preasure",
+          "transparency": "0.9",
+          "importance": "1"
+        },
+        {
+          "content": "overweight",
+          "transparency": "0.8",
+          "importance": "1"
+        }
+      ],
+      "medication": [
+        {
+          "content": "pills against high blood preasure",
+          "transparency": "0.9",
+          "importance": "1"
+        }
+      ],
+
+      "illness": "heart stroke",
+      "information": [
+        {
+          "content": "chest pain",
+          "transparency": "1",
+          "importance": "1"
+        },
+        {
+          "content": "little pain in left arm",
+          "transparency": "0.7",
+          "importance": "1"
+        },
+        {
+          "content": "smoked for 30 years but not any more",
+          "transparency": "0.3",
+          "importance": "1"
+        }
+      ]
+    },
+
+    {
+      "id": "thomas-brain",
+      "first_name": "Thomas",
+      "last_name": "Berger",
+      "age": "32",
+      "sex": "male",
+
+      "chattiness": "0.5",
+      "friendliness": "0.3",
+      "pain": "0.2",
+      "exaggeration": "-0.8",
+
+      "pre-existing_conditions": [],
+      "medication": [],
+
+      "illness": "traumatic brain injury",
+      "information": [
+        {
+          "content": "dizzy",
+          "transparency": "1",
+          "importance": "1"
+        },
+        {
+          "content": "pain in the head",
+          "transparency": "0.9",
+          "importance": "1"
+        },
+        {
+          "content": "had a bicycle crash",
+          "transparency": "0.6",
+          "importance": "1"
+        },
+        {
+          "content": "fell on the head during the bicycle crash with no helmet",
+          "transparency": "0.3",
+          "importance": "1"
+        }
+      ]
+    },
+
+    {
+      "id": "steffan-flu",
+      "first_name": "Steffan",
+      "last_name": "Weber",
+      "age": "41",
+      "sex": "male",
+
+      "chattiness": "0.9",
+      "friendliness": "-0.3",
+      "pain": "0.2",
+      "exaggeration": "0.1",
+
+      "pre-existing_conditions": 
+        {
+          "content": "knee surgery two years ago",
+          "transparency": "0.2",
+          "importance": "0"
+        },
+      "medication": [],
+
+      "illness": "flu",
+      "information": [
+        {
+          "content": "Self diagnosis: I have Corona",
+          "transparency": "1",
+          "importance": "0"
+        },
+        {
+          "content": "no problem with breathing",
+          "transparency": "0.9",
+          "importance": "1"
+        },
+        {
+          "content": "has diarrhea",
+          "transparency": "0.8",
+          "importance": "1"
+        }
+      ]
+    }
+  ]
+}
+

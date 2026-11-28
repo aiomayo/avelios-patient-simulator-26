@@ -24,7 +24,7 @@ const speech = {
     voice: 'default',
     caseVoices: false,
     sampleRate: 24000,
-    streaming: true,
+    streaming: false,
     soundTags: true,
   },
 }
@@ -130,7 +130,9 @@ describe('resolveSpeechConfig', () => {
     expect(stt).toMatchObject({ streaming: false })
   })
 
-  it('synthesizes whole sentences when streaming is switched off', () => {
+  it('synthesizes whole sentences unless streaming is switched on', () => {
+    expect(resolveSpeechConfig({}).tts.streaming).toBe(false)
+    expect(resolveSpeechConfig({ MLX_TTS_STREAM: 'auto' }).tts.streaming).toBe(false)
     expect(resolveSpeechConfig({ MLX_TTS_STREAM: 'off' }).tts.streaming).toBe(false)
     expect(resolveSpeechConfig({ MLX_TTS_STREAM: 'on' }).tts.streaming).toBe(true)
   })

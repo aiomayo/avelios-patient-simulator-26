@@ -25,6 +25,11 @@
         Try again
       </button>
     </div>
+
+    <NuxtLink to="/personas" class="button-ink focus-ring mt-10 h-10 px-4">
+      <UIcon name="i-lucide-clipboard-list" class="size-4" />
+      Patient files
+    </NuxtLink>
   </div>
 </template>
 

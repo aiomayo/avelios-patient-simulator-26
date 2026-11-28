@@ -16,7 +16,7 @@ import { gazeToward } from '~engine/domain/avatar'
 import type { Point } from '~engine/domain/avatar'
 import type { Avatar } from '~engine/schemas/avatar'
 
-const RENDER_PIXELS = 176
+const RENDER_PIXELS = 320
 const MAX_PIXEL_RATIO = 2
 const MAX_STEP_SECONDS = 0.05
 const FIELD_OF_VIEW = 12

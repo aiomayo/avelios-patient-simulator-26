@@ -64,11 +64,15 @@ export const AvatarHeadMoveSchema = z.enum(AVATAR_HEAD_MOVES)
 
 export const AvatarHandsSchema = z.enum(AVATAR_HANDS)
 
+export const AvatarModelSchema = z.string().regex(/^[\w-]+(\.[\w-]+)*\.glb$/)
+
 export const AvatarSchema = z.object({
-  model: z.string().regex(/^[\w-]+(\.[\w-]+)*\.glb$/),
+  model: AvatarModelSchema,
   rig: AvatarRigSchema,
   mood: AvatarMoodSchema,
 })
+
+export const AvatarUploadSchema = AvatarSchema.pick({ model: true, rig: true })
 
 export const BodyCommandSchema = z.object({
   mood: AvatarMoodSchema.optional().describe(
@@ -133,6 +137,7 @@ export type AvatarHeadMove = z.infer<typeof AvatarHeadMoveSchema>
 export type AvatarHands = z.infer<typeof AvatarHandsSchema>
 export type AvatarFrame = z.infer<typeof AvatarFrameSchema>
 export type Avatar = z.infer<typeof AvatarSchema>
+export type AvatarUpload = z.infer<typeof AvatarUploadSchema>
 export type BodyCommand = z.infer<typeof BodyCommandSchema>
 export type BodyToolCall = z.infer<typeof BodyToolSchema>
 export type AvatarBody = z.infer<typeof AvatarBodySchema>

@@ -1,4 +1,5 @@
 import type { ChecklistCategory, PatientCase } from '../schemas/case'
+import type { InstrumentId } from '../schemas/instrument'
 
 export const CHECKLIST_CATEGORY_LABELS: Record<ChecklistCategory, string> = {
   rapport: 'Opening and rapport',
@@ -6,6 +7,13 @@ export const CHECKLIST_CATEGORY_LABELS: Record<ChecklistCategory, string> = {
   'red-flags': 'Red flags',
   background: 'Background',
   perspective: 'Patient perspective',
+}
+
+export const VITAL_TEMPLATES: Record<InstrumentId, { label: string; unit: string }> = {
+  pulse: { label: 'HR', unit: 'bpm' },
+  bp: { label: 'BP', unit: 'mmHg' },
+  spo2: { label: 'SpO₂', unit: '%' },
+  temp: { label: 'Temp', unit: '°C' },
 }
 
 export const PATIENT_CASES: PatientCase[] = [

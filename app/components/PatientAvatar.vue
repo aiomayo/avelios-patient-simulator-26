@@ -1,7 +1,7 @@
 <template>
   <div
     class="avatar"
-    :class="[size === 'lg' ? 'size-20 text-2xl' : 'size-11 text-sm', { pictured }]"
+    :class="[raw ? 'raw text-2xl' : SIZES[size], { pictured }]"
     aria-hidden="true"
   >
     <span>{{ initials }}</span>
@@ -12,9 +12,12 @@
 <script setup lang="ts">
 import type { Avatar } from '~engine/schemas/avatar'
 
-const props = withDefaults(defineProps<{ name: string; size?: 'md' | 'lg'; avatar?: Avatar }>(), {
-  size: 'md',
-})
+const props = withDefaults(
+  defineProps<{ name: string; size?: 'md' | 'lg'; raw?: boolean; avatar?: Avatar }>(),
+  { size: 'md', avatar: undefined },
+)
+
+const SIZES = { md: 'size-11 text-sm', lg: 'size-20 text-2xl' }
 
 const canvas = ref<HTMLCanvasElement | null>(null)
 const { ready: pictured } = usePortrait(canvas, () => props.avatar)
@@ -48,6 +51,14 @@ const initials = computed(() =>
     0 0 0 1px var(--glass-edge),
     0 0 0 calc(var(--level, 0) * 14px) color-mix(in oklab, var(--patient) 18%, transparent),
     0 14px 28px -16px var(--glass-shadow);
+}
+
+.raw {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
 }
 
 span,

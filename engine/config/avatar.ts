@@ -19,6 +19,48 @@ export const EXPRESSION_MOODS: Record<string, AvatarMood> = {
   curious: 'neutral',
 }
 
+export const AVATAR_MODEL_MAX_MB = 32
+
+export const AVATAR_MODEL_EXTENSION = '.glb'
+
+const SIDES = ['Left', 'Right'] as const
+
+const FINGERS = ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky'] as const
+
+export const AVATAR_MODEL_BONES: readonly string[] = [
+  'Hips',
+  'Spine',
+  'Spine1',
+  'Spine2',
+  'Neck',
+  'Head',
+  ...SIDES.flatMap((side) => [
+    `${side}Eye`,
+    `${side}Shoulder`,
+    `${side}Arm`,
+    `${side}ForeArm`,
+    `${side}Hand`,
+    `${side}UpLeg`,
+    `${side}Leg`,
+    `${side}Foot`,
+    `${side}ToeBase`,
+    ...FINGERS.flatMap((finger) => [1, 2, 3].map((joint) => `${side}Hand${finger}${joint}`)),
+  ]),
+]
+
+export const AVATAR_MODEL_SHAPES: readonly string[] = [
+  'eyeBlinkLeft',
+  'eyeBlinkRight',
+  'jawOpen',
+  'mouthSmileLeft',
+  'mouthSmileRight',
+  ...['aa', 'E', 'I', 'O', 'U', 'PP', 'SS', 'TH', 'DD', 'FF', 'kk', 'nn', 'RR', 'CH'].map(
+    (viseme) => `viseme_${viseme}`,
+  ),
+]
+
+export const AVATAR_MODEL_LISTED = 3
+
 export const GAZE_LIMITS = {
   yaw: 0.6,
   pitch: 0.32,

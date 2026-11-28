@@ -13,6 +13,11 @@ export default defineNuxtConfig({
     },
   },
   experimental: { viewTransition: true },
+  nitro: {
+    storage: {
+      avatars: { driver: 'fs', base: './.data/avatars' },
+    },
+  },
   alias: {
     '~engine': fileURLToPath(new URL('./engine', import.meta.url)),
     '~shared': fileURLToPath(new URL('./shared', import.meta.url)),

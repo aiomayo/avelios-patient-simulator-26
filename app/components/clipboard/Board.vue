@@ -1,7 +1,9 @@
 <template>
   <div class="board">
     <div v-if="$slots.tabs" class="board-tabs">
-      <slot name="tabs" />
+      <div class="board-rail">
+        <slot name="tabs" />
+      </div>
     </div>
     <div class="board-back">
       <div class="board-stack">
@@ -58,9 +60,15 @@
   .board-tabs {
     position: absolute;
     top: calc(var(--unit) * 330 + 1.25rem);
+    bottom: calc(var(--unit) * 50 + 1.25rem);
     left: calc(100% + 0.75rem);
     width: 10rem;
     margin: 0;
+  }
+
+  .board-rail {
+    position: sticky;
+    top: 1rem;
   }
 }
 

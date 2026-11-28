@@ -1,5 +1,5 @@
 import { Euler, Matrix4, Quaternion, Vector3, type Object3D } from 'three'
-import type { Vec3 } from '~engine/domain/framing'
+import type { BonePositions, Vec3 } from '~engine/domain/framing'
 import { limbDirections } from '~engine/domain/limbs'
 import { LIMB_SIDES, type LimbPose, type LimbPoses, type LimbSide } from '~engine/schemas/avatar'
 
@@ -249,4 +249,36 @@ export function withoutPosedArms<T>(
   return Object.fromEntries(
     Object.entries(template).filter(([key]) => !owned.some((bone) => key.startsWith(bone))),
   )
+}
+
+export function limbReach(
+  template: PoseTemplate,
+  find: FindBone,
+  root: Object3D,
+  names: readonly string[],
+): BonePositions {
+  const saved: [Object3D, Quaternion][] = []
+  for (const [key, value] of Object.entries(template)) {
+    const [name, kind] = key.split('.')
+    const bone = name ? find(name) : undefined
+    if (!bone || !value) continue
+    saved.push([bone, bone.quaternion.clone()])
+    if (kind === 'quaternion' && 'w' in value) {
+      bone.quaternion.set(value.x, value.y, value.z, value.w)
+    } else if (kind === 'rotation') {
+      bone.quaternion.setFromEuler(new Euler(mean(value.x), mean(value.y), mean(value.z), 'XYZ'))
+    }
+  }
+  root.updateMatrixWorld(true)
+  const reach: BonePositions = {}
+  const at = new Vector3()
+  for (const name of names) {
+    const bone = find(name)
+    if (!bone) continue
+    bone.getWorldPosition(at)
+    reach[name] = { x: at.x, y: at.y, z: at.z }
+  }
+  for (const [bone, quaternion] of saved) bone.quaternion.copy(quaternion)
+  root.updateMatrixWorld(true)
+  return reach
 }

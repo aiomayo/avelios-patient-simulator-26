@@ -5,7 +5,7 @@ import type { TalkingHead, TalkingHeadAvatar } from '@met4citizen/talkinghead'
 import type { Ref } from 'vue'
 import { FRAME_HANDS, FRAME_PART_BONES, type FramePart } from '~engine/config/avatar'
 import { chooseFrame, type AvatarAttention, type AvatarCue } from '~engine/domain/avatar'
-import { limbParts } from '~engine/domain/limbs'
+import { easeLimb, limbParts, limbSteps, type LimbStep } from '~engine/domain/limbs'
 import {
   NO_INSETS,
   frameTarget,
@@ -53,8 +53,6 @@ const MOUTH_OPEN = 0.55
 const MOUTH_ATTACK = 0.5
 const MOUTH_RELEASE = 0.2
 const MOUTH_SHUT = 0.005
-const BODY_GESTURE_MS = 600
-const LIMB_POSE_MS = 1000
 const AT_REST = JSON.stringify(['rest', {}])
 const WAVE_SWING_MS = 320
 const HEAD_MOVE_MS = 2200
@@ -80,7 +78,11 @@ export interface TalkingHeadSource {
   insets?: () => FrameInsets
 }
 
-type BodyTimer = 'face' | 'gaze' | 'head' | 'hands' | 'limbs' | 'wave'
+type BodyTimer = 'face' | 'gaze' | 'head' | 'hands' | 'limbs' | 'wave' | 'path'
+
+interface PlannedStep extends LimbStep {
+  template: PoseTemplate | null
+}
 
 interface FramedBone {
   matrixWorld: { elements: ArrayLike<number> }
@@ -118,6 +120,10 @@ export function useTalkingHead(host: Ref<HTMLElement | null>, source: TalkingHea
   let heldStance = AT_REST
   let seenMoment = 0
   let waving: number | null = null
+  let blender: PoseBlender | null = null
+  let shownLimbs: LimbPoses = {}
+  let reach: BonePositions = {}
+  let reachUntil = 0
   const timers = new Map<BodyTimer, number>()
 
   function morph(key: string, value: number) {
@@ -147,7 +153,11 @@ export function useTalkingHead(host: Ref<HTMLElement | null>, source: TalkingHea
       const e = bone.matrixWorld.elements
       positions[name] = { x: e[12] ?? 0, y: e[13] ?? 0, z: e[14] ?? 0 }
     }
-    return positions
+    return planned() ? { ...positions, ...reach } : positions
+  }
+
+  function planned(): boolean {
+    return performance.now() < reachUntil
   }
 
   function track(dt: number) {
@@ -159,7 +169,7 @@ export function useTalkingHead(host: Ref<HTMLElement | null>, source: TalkingHea
       shot = target.shot
       source.onFrame?.(shot)
     }
-    glide = stepCamera(glide, target, view, dt, still)
+    glide = stepCamera(glide, target, view, dt, still, planned())
     const { x, y, z } = glide.pose
     head.cameraClock = null
     head.camera.position.set(x, y, z)
@@ -260,11 +270,11 @@ export function useTalkingHead(host: Ref<HTMLElement | null>, source: TalkingHea
     waving = null
   }
 
-  function wave() {
+  function wave(ms: number) {
     if (!head) return
     let swing = 0
-    head.playGesture(WAVE_GESTURES[0], 0, false, BODY_GESTURE_MS)
-    later('wave', BODY_GESTURE_MS, () => {
+    head.playGesture(WAVE_GESTURES[0], 0, false, ms)
+    later('wave', ms, () => {
       waving = window.setInterval(() => {
         swing += 1
         head?.playGesture(WAVE_GESTURES[swing % 2] ?? WAVE_GESTURES[0], 0, false, WAVE_SWING_MS)
@@ -272,34 +282,67 @@ export function useTalkingHead(host: Ref<HTMLElement | null>, source: TalkingHea
     })
   }
 
-  function pose(hands: AvatarHands, limbs: LimbPoses) {
-    if (!head) return
+  function template(hands: AvatarHands, limbs: LimbPoses): PoseTemplate | null {
+    if (!head || limbParts(limbs).length === 0) return null
     const armature = head.armature
-    const straight = head.poseTemplates.straight
-    const preset =
+    const preset: PoseTemplate =
       hands === 'rest'
         ? {}
-        : head.gestureTemplates[HAND_GESTURES[hands === 'wave' ? 'raise' : hands]]
-    head.gestureTemplates[POSE_GESTURE] = {
-      ...withoutPosedArms(preset ?? {}, limbs),
-      ...limbTemplate(limbs, (name) => armature?.getObjectByName(name), straight?.props ?? {}),
+        : ((head.gestureTemplates[HAND_GESTURES[hands === 'wave' ? 'raise' : hands]] ??
+            {}) as PoseTemplate)
+    return {
+      ...withoutPosedArms(preset, limbs),
+      ...limbTemplate(
+        limbs,
+        (name) => armature?.getObjectByName(name),
+        head.poseTemplates.straight?.props ?? {},
+      ),
     }
-    head.stopGesture(LIMB_POSE_MS)
-    head.playGesture(POSE_GESTURE, 0, false, LIMB_POSE_MS)
-    if (straight && (limbs.left_leg || limbs.right_leg))
-      head.setPoseFromTemplate(straight, LIMB_POSE_MS)
+  }
+
+  function aim(limbs: LimbPoses, steps: PlannedStep[]) {
+    const armature = head?.armature
+    const last = steps.at(-1)?.template
+    reachUntil = performance.now() + steps.reduce((sum, step) => sum + step.ms, 0)
+    reach = {}
+    if (!armature || !last) return
+    const names = limbParts(limbs).flatMap((part) => FRAME_PART_BONES[part].map(({ bone }) => bone))
+    reach = limbReach(last, (name) => armature.getObjectByName(name), armature, names)
+  }
+
+  function move(hands: AvatarHands, steps: PlannedStep[], index: number) {
+    const step = steps[index]
+    if (!head || !blender || !step) return
+    if (steps[index + 1]) later('path', step.ms, () => move(hands, steps, index + 1))
+    blender.release(step.ms)
+    if (step.template) {
+      head.gestureTemplates[POSE_GESTURE] = step.template
+      head.playGesture(POSE_GESTURE, 0, false, step.ms)
+      const straight = head.poseTemplates.straight
+      if (straight && (step.limbs.left_leg || step.limbs.right_leg)) {
+        head.setPoseFromTemplate(straight, step.ms)
+      }
+    } else if (hands === 'wave' && !still) {
+      wave(step.ms)
+    } else if (hands !== 'rest') {
+      head.playGesture(HAND_GESTURES[hands === 'wave' ? 'raise' : hands], 0, false, step.ms)
+    }
+    blender.shape((alpha) => easeLimb(step.ease, alpha))
   }
 
   function play() {
     if (!head) return
     stopWaving()
+    cancel('path')
     const { hands, limbs } = stance()
-    if (limbParts(limbs).length > 0) pose(hands, limbs)
-    else if (hands === 'rest') head.stopGesture(BODY_GESTURE_MS)
-    else if (hands === 'wave' && !still) wave()
-    else
-      head.playGesture(HAND_GESTURES[hands === 'wave' ? 'raise' : hands], 0, false, BODY_GESTURE_MS)
+    const steps = limbSteps(shownLimbs, limbs).map((step) => ({
+      ...step,
+      template: template(hands, step.limbs),
+    }))
+    shownLimbs = limbs
     reframe()
+    aim(limbs, steps)
+    move(hands, steps, 0)
   }
 
   function hold(body: AvatarBody) {
@@ -462,6 +505,7 @@ export function useTalkingHead(host: Ref<HTMLElement | null>, source: TalkingHea
     if (unmounted) return
 
     Object.assign(head.gestureTemplates, BODY_GESTURES)
+    blender = blendPoses(head)
     rigUp()
     measure()
     resizing = new ResizeObserver(measure)
@@ -509,6 +553,10 @@ export function useTalkingHead(host: Ref<HTMLElement | null>, source: TalkingHea
     if (context && context.state !== 'closed') context.close().catch(() => undefined)
     input = null
     lipsync = null
+    blender = null
+    shownLimbs = {}
+    reach = {}
+    reachUntil = 0
     head = null
     context = null
   }

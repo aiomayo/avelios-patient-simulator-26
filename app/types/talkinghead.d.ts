@@ -1,5 +1,11 @@
 declare module '@met4citizen/talkinghead' {
-  import type { Object3D, PerspectiveCamera, Vector3 } from 'three'
+  import type { Object3D, PerspectiveCamera, Quaternion, Vector3 } from 'three'
+
+  export type TalkingHeadPoseValue = (Quaternion | Vector3) & { t: number; d: number }
+
+  export interface TalkingHeadPoseState<T> {
+    props: Record<string, T | undefined>
+  }
 
   export type TalkingHeadView = 'full' | 'mid' | 'upper' | 'head'
 
@@ -82,6 +88,13 @@ declare module '@met4citizen/talkinghead' {
     setPoseFromTemplate(template: TalkingHeadPoseTemplate | null, ms?: number): void
     animEmojis: Record<string, unknown>
     gesture: Record<string, unknown> | null
+    animClock: number
+    easing: (alpha: number) => number
+    poseTarget: TalkingHeadPoseState<TalkingHeadPoseValue>
+    poseBase: TalkingHeadPoseState<Quaternion | Vector3>
+    poseAvatar: TalkingHeadPoseState<Quaternion | Vector3>
+    updatePoseBase(t: number): void
+    getPoseTemplateProp(key: string): Quaternion | Vector3
     isSpeaking: boolean
     stateName: 'idle' | 'speaking'
     showAvatar(

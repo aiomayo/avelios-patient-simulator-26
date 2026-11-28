@@ -104,12 +104,11 @@
       "pain": "0.2",
       "exaggeration": "0.1",
 
-      "pre-existing_conditions": 
-        {
-          "content": "knee surgery two years ago",
-          "transparency": "0.2",
-          "importance": "0"
-        },
+      "pre-existing_conditions": {
+        "content": "knee surgery two years ago",
+        "transparency": "0.2",
+        "importance": "0"
+      },
       "medication": [],
 
       "illness": "flu",
@@ -133,4 +132,3 @@
     }
   ]
 }
-

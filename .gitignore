@@ -27,3 +27,6 @@ logs
 
 # Test output
 coverage
+
+# Avatar models, fetched with `pnpm avatars`
+public/avatars/*.glb

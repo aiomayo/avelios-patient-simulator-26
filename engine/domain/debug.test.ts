@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DEBUG_MAX_ERRORS, DEBUG_MAX_MOVES, DEBUG_MAX_TURNS } from '~engine/config/debug'
-import { initialBody, moveBody } from '~engine/domain/avatar'
+import { initialBody, moveBody, startBody } from '~engine/domain/avatar'
 import {
   EMPTY_DEBUG_STATE,
   applyDebugMessage,
@@ -267,14 +267,14 @@ describe('formatDuration', () => {
 })
 
 describe('body debug messages', () => {
-  const wince = { face: 'wince' as const, gaze: 'down' as const }
+  const wince = { face: 'laugh' as const, head: 'nod' as const }
   const message = (reason = 'sudden pain') =>
     DebugMessageSchema.parse({
       kind: 'body',
       source: 'llm',
       reason,
       command: wince,
-      move: moveBody(initialBody('fear'), wince),
+      move: moveBody(startBody('fear'), wince, 0).move,
     })
 
   it('logs each move with its reason and the resulting body', () => {
@@ -286,7 +286,7 @@ describe('body debug messages', () => {
         reason: 'sudden pain',
         command: wince,
         body: initialBody('fear'),
-        moment: { face: 'wince', gaze: 'down', seconds: 3 },
+        moment: { face: 'laugh', head: 'nod', seconds: 4 },
       },
     ])
     expect(state.moveCount).toBe(1)
@@ -369,29 +369,28 @@ describe('describeBodyCommand', () => {
 
 describe('describeMoveOutcome', () => {
   it('names the brief part and what stays afterwards', () => {
-    const { body, moment } = moveBody(initialBody('fear'), { face: 'wince', gaze: 'down' })
-    expect(describeMoveOutcome(body, moment)).toBe(
-      'For 3 s: face wince, gaze down. Holds mood fear',
-    )
+    const { body, moment } = moveBody(startBody('fear'), { face: 'laugh', head: 'nod' }, 0).move
+    expect(describeMoveOutcome(body, moment)).toBe('For 4 s: face laugh, head nod. Holds mood fear')
   })
 
   it('lists only the held parts that differ from rest', () => {
-    const { body, moment } = moveBody(initialBody('happy'), {
-      face: 'smile',
-      hands: 'show',
-      hold: true,
-    })
+    const { body, moment } = moveBody(
+      startBody('happy'),
+      { face: 'smile', hands: 'show', hold: true },
+      0,
+    ).move
     expect(describeMoveOutcome(body, moment)).toBe('Holds mood happy, face smile, hands show')
   })
 
-  it('names held and brief limb poses', () => {
-    const held = moveBody(initialBody('neutral'), {
-      limbs: [{ limb: 'both_arms', raise: 90 }],
-      hold: true,
-    }).body
-    const { body, moment } = moveBody(held, { limbs: [{ limb: 'left_leg', raise: 30 }] })
+  it('names limb poses, timed or held', () => {
+    const held = moveBody(
+      startBody('neutral'),
+      { limbs: [{ limb: 'both_arms', raise: 90 }], hold: true },
+      0,
+    ).state
+    const { body, moment } = moveBody(held, { limbs: [{ limb: 'left_leg', raise: 30 }] }, 0).move
     expect(describeMoveOutcome(body, moment)).toBe(
-      'For 3 s: left leg lifted 30° to the front. Holds mood neutral, both arms raised 90° to the front',
+      'Holds mood neutral, both arms raised 90° to the front, left leg lifted 30° to the front',
     )
   })
 })

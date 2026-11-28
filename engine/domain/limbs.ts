@@ -1,4 +1,5 @@
 import {
+  BODY_PACE_FACTORS,
   LIMB_DIRECTION_DEGREES,
   LIMB_DIRECTION_LABELS,
   LIMB_FRAME_PARTS,
@@ -14,6 +15,7 @@ import {
 } from '../config/avatar'
 import {
   LIMB_SIDES,
+  type BodyPace,
   type LimbCommand,
   type LimbPalm,
   type LimbPose,
@@ -251,9 +253,11 @@ export function limbSwing(side: LimbSide, from?: LimbPose, to?: LimbPose): numbe
   return Math.max(angle(a.upper, b.upper), angle(a.lower, b.lower))
 }
 
-function travelMs(swing: number): number {
+function travelMs(swing: number, pace: BodyPace): number {
+  const factor = BODY_PACE_FACTORS[pace]
   const ms = LIMB_MOTION.startMs + swing * LIMB_MOTION.msPerDegree
-  return Math.round(Math.min(LIMB_MOTION.maxMs, Math.max(LIMB_MOTION.minMs, ms)))
+  const bounded = Math.min(LIMB_MOTION.maxMs, Math.max(LIMB_MOTION.minMs, ms))
+  return Math.round(bounded * factor)
 }
 
 function upperSwing(side: LimbSide, from?: LimbPose, to?: LimbPose): number {
@@ -274,7 +278,7 @@ function widest(swings: number[]): number {
   return swings.reduce((most, swing) => Math.max(most, swing), 0)
 }
 
-export function limbSteps(from: LimbPoses, to: LimbPoses): LimbStep[] {
+export function limbSteps(from: LimbPoses, to: LimbPoses, pace: BodyPace = 'normal'): LimbStep[] {
   const via: LimbPoses = {}
   let turns = false
   for (const side of LIMB_SIDES) {
@@ -287,11 +291,11 @@ export function limbSteps(from: LimbPoses, to: LimbPoses): LimbStep[] {
   }
   if (!turns) {
     const swing = widest(LIMB_SIDES.map((side) => limbSwing(side, from[side], to[side])))
-    return [{ limbs: to, ms: travelMs(swing), ease: 'in_out' }]
+    return [{ limbs: to, ms: travelMs(swing, pace), ease: 'in_out' }]
   }
   const first = LIMB_SIDES.map((side) => limbSwing(side, from[side], via[side]))
   const second = LIMB_SIDES.map((side) => limbSwing(side, via[side], to[side]))
-  const total = travelMs(widest(first.map((swing, i) => swing + (second[i] ?? 0))))
+  const total = travelMs(widest(first.map((swing, i) => swing + (second[i] ?? 0))), pace)
   const share = widest(first) / Math.max(1, widest(first) + widest(second))
   const lead = Math.round(total * share)
   return [

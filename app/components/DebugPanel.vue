@@ -309,7 +309,7 @@ const moves = computed(() =>
   debug.state.moves
     .map((move) => ({
       index: move.index,
-      source: move.source === 'llm' ? 'AI' : 'Script',
+      source: MOVE_SOURCE_LABELS[move.source],
       parts: describeBodyCommand(move.command),
       reason: move.reason,
       outcome: describeMoveOutcome(move.body, move.moment),

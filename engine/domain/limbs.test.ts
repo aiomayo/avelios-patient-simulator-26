@@ -12,7 +12,7 @@ import {
 } from '~engine/domain/limbs'
 import { LIMB_MOTION } from '~engine/config/avatar'
 import type { Vec3 } from '~engine/domain/framing'
-import type { LimbPose } from '~engine/schemas/avatar'
+import type { BodyPace, LimbPose } from '~engine/schemas/avatar'
 
 function pose(raise: number, extra: Partial<LimbPose> = {}): LimbPose {
   return { raise, direction: 'front', bend: 0, ...extra }
@@ -259,6 +259,14 @@ describe('limbSteps', () => {
     const steps = limbSteps({}, { left_arm: pose(180), right_arm: pose(180) })
     const total = steps.reduce((sum, step) => sum + step.ms, 0)
     expect(total).toBeLessThanOrEqual(LIMB_MOTION.maxMs)
+  })
+
+  it('takes longer at a slow pace and less time at a quick one', () => {
+    const to = { left_arm: pose(90) }
+    const ms = (pace: BodyPace) => limbSteps({}, to, pace)[0]!.ms
+    expect(ms('normal')).toBe(limbSteps({}, to)[0]!.ms)
+    expect(ms('slow')).toBeGreaterThan(ms('normal'))
+    expect(ms('quick')).toBeLessThan(ms('normal'))
   })
 
   it('raises an arm overhead through the front instead of swinging it backward', () => {

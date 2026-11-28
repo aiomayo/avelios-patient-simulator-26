@@ -1,7 +1,7 @@
 import type { FramePart } from '~engine/config/avatar'
 import type { DebugSegmentKey } from '~engine/domain/debug'
 import type { AvatarFrame } from '~engine/schemas/avatar'
-import type { DebugIdleMotion } from '~engine/schemas/debug'
+import type { DebugIdleMotion, DebugMoveSource } from '~engine/schemas/debug'
 
 export const DEBUG_SEGMENTS: Record<DebugSegmentKey, { label: string; hint: string }> = {
   turnEnd: {
@@ -10,6 +10,12 @@ export const DEBUG_SEGMENTS: Record<DebugSegmentKey, { label: string; hint: stri
   },
   llm: { label: 'LLM first token', hint: 'From the request to the first token of the reply' },
   tts: { label: 'TTS first audio', hint: 'From the speech request to the first audio' },
+}
+
+export const MOVE_SOURCE_LABELS: Record<DebugMoveSource, string> = {
+  llm: 'AI',
+  script: 'Script',
+  release: 'Timer',
 }
 
 export const DEBUG_FRAMES: Record<AvatarFrame, string> = {

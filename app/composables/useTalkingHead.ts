@@ -85,7 +85,7 @@ export interface TalkingHeadSource {
   insets?: () => FrameInsets
 }
 
-type BodyTimer = 'face' | 'gaze' | 'head' | 'hands' | 'limbs' | 'wave' | 'path' | 'frame'
+type BodyTimer = 'face' | 'head' | 'wave' | 'path' | 'frame'
 
 interface PlannedStep extends LimbStep {
   template: PoseTemplate | null
@@ -116,11 +116,7 @@ export function useTalkingHead(host: Ref<HTMLElement | null>, source: TalkingHea
   let settled = false
   let unmounted = false
   let fixed = new Map<string, number>()
-  let briefFace: AvatarFace | null = null
-  let briefGaze: AvatarGaze | null = null
   let focusFace: AvatarFace | null = null
-  let briefHands: AvatarHands | null = null
-  let briefLimbs: LimbPoses | null = null
   let posed: FramePart[] = []
   let frame: AvatarFrame = 'bust'
   let shot: FrameShot | null = null
@@ -231,12 +227,12 @@ export function useTalkingHead(host: Ref<HTMLElement | null>, source: TalkingHea
   }
 
   function gaze(): AvatarGaze {
-    return briefGaze ?? source.body().gaze
+    return source.body().gaze
   }
 
   function stance(): { hands: AvatarHands; limbs: LimbPoses } {
-    const body = source.body()
-    return { hands: briefHands ?? body.hands, limbs: { ...body.limbs, ...briefLimbs } }
+    const { hands, limbs } = source.body()
+    return { hands, limbs }
   }
 
   function framing(): AvatarFrame {
@@ -284,7 +280,7 @@ export function useTalkingHead(host: Ref<HTMLElement | null>, source: TalkingHea
   function settle() {
     if (!head || status.value !== 'ready') return
     const body = source.body()
-    const next = new Map<string, number>(Object.entries(FACE_MORPHS[briefFace ?? body.face] ?? {}))
+    const next = new Map<string, number>(Object.entries(FACE_MORPHS[body.face] ?? {}))
     if (body.eyes === 'closed') {
       for (const [key, value] of Object.entries(EYES_CLOSED)) next.set(key, value)
     }
@@ -378,7 +374,7 @@ export function useTalkingHead(host: Ref<HTMLElement | null>, source: TalkingHea
     cancel('frame')
     staged = null
     const { hands, limbs } = stance()
-    const steps = limbSteps(shownLimbs, limbs).map((step) => ({
+    const steps = limbSteps(shownLimbs, limbs, source.body().pace).map((step) => ({
       ...step,
       template: template(hands, step.limbs),
     }))
@@ -415,45 +411,16 @@ export function useTalkingHead(host: Ref<HTMLElement | null>, source: TalkingHea
     const held = JSON.stringify([body.hands, body.limbs])
     if (held === heldStance) return
     heldStance = held
-    cancel('hands')
-    cancel('limbs')
-    briefHands = null
-    briefLimbs = null
     play()
   }
 
   function act(moment: PatientMoment) {
     if (!head) return
-    const ms = moment.seconds * 1000
-    if (moment.hands) {
-      briefHands = moment.hands
-      later('hands', ms, () => {
-        briefHands = null
-        play()
-      })
-    }
-    if (moment.limbs) {
-      briefLimbs = moment.limbs
-      later('limbs', ms, () => {
-        briefLimbs = null
-        play()
-      })
-    }
-    if (moment.hands || moment.limbs) play()
     if (moment.face) {
       focusFace = moment.face
-      if (FACE_MORPHS[moment.face]) briefFace = moment.face
-      else head.playGesture(FACE_EMOJIS[moment.face], moment.seconds)
-      later('face', ms, () => {
-        briefFace = null
+      head.playGesture(FACE_EMOJIS[moment.face], moment.seconds)
+      later('face', moment.seconds * 1000, () => {
         focusFace = null
-        settle()
-      })
-    }
-    if (moment.gaze) {
-      briefGaze = moment.gaze
-      later('gaze', ms, () => {
-        briefGaze = null
         settle()
       })
     }

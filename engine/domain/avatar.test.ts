@@ -6,17 +6,21 @@ import {
   SPOTLIGHT_TIMING,
 } from '~engine/config/avatar'
 import {
+  arrivalMs,
   chooseFrame,
   avatarCue,
   describeBody,
   gazeToward,
-  initialBody,
   moodFromExpression,
   moveBody,
   moveOrder,
+  nextRelease,
   readyToMove,
+  releaseBody,
   spotlightWait,
   spotlights,
+  startBody,
+  type BodyState,
 } from '~engine/domain/avatar'
 import {
   AVATAR_FACES,
@@ -24,6 +28,7 @@ import {
   AVATAR_MOODS,
   BodyCommandSchema,
   BodyMoveSchema,
+  type BodyCommand,
 } from '~engine/schemas/avatar'
 
 function expression(mood: string) {
@@ -128,153 +133,218 @@ describe('gazeToward', () => {
 })
 
 describe('moveBody', () => {
-  const start = initialBody('sad')
+  const start = startBody('sad')
+  const rest = start.body
+  const at = (state: BodyState, command: BodyCommand, now = 0) => moveBody(state, command, now)
+  const held = (command: BodyCommand) => at(start, { ...command, hold: true }).state
 
   it('starts relaxed with open eyes, facing the student', () => {
     expect(start).toEqual({
-      mood: 'sad',
-      face: 'relaxed',
-      eyes: 'open',
-      gaze: 'student',
-      hands: 'rest',
-      limbs: {},
+      body: {
+        mood: 'sad',
+        face: 'relaxed',
+        eyes: 'open',
+        gaze: 'student',
+        hands: 'rest',
+        limbs: {},
+        pace: 'normal',
+      },
+      releases: { limbs: {} },
     })
   })
 
   it('keeps the eyes closed until they are opened again', () => {
-    const closed = moveBody(start, { eyes: 'closed' })
-    expect(closed).toEqual({ body: { ...start, eyes: 'closed' }, moment: null })
-    const smiling = moveBody(closed.body, { face: 'smile', hold: true })
-    expect(smiling.body.eyes).toBe('closed')
-    expect(moveBody(smiling.body, { eyes: 'open' }).body.eyes).toBe('open')
+    const closed = at(start, { eyes: 'closed' })
+    expect(closed.move).toEqual({ body: { ...rest, eyes: 'closed' }, moment: null })
+    expect(nextRelease(closed.state)).toBeNull()
+    const smiling = at(closed.state, { face: 'smile', hold: true })
+    expect(smiling.state.body.eyes).toBe('closed')
+    expect(at(smiling.state, { eyes: 'open' }).state.body.eyes).toBe('open')
   })
 
-  it('holds a face, gaze and hands only when asked to', () => {
-    const held = moveBody(start, { face: 'smile', gaze: 'up', hands: 'show', hold: true })
-    expect(held).toEqual({
-      body: { ...start, face: 'smile', gaze: 'up', hands: 'show' },
+  it('holds a face, gaze and hands without a release when asked to', () => {
+    const step = at(start, { face: 'smile', gaze: 'up', hands: 'show', hold: true })
+    expect(step.move).toEqual({
+      body: { ...rest, face: 'smile', gaze: 'up', hands: 'show' },
       moment: null,
     })
+    expect(nextRelease(step.state)).toBeNull()
   })
 
-  it('plays unheld parts briefly and relaxes the held ones', () => {
-    const held = moveBody(start, { face: 'frown', hands: 'show', hold: true }).body
-    const brief = moveBody(held, { face: 'smile', gaze: 'left', hands: 'thumbs_up' })
-    expect(brief.body).toEqual({ ...start, face: 'relaxed', hands: 'rest' })
-    expect(brief.moment).toEqual({
-      face: 'smile',
-      gaze: 'left',
-      hands: 'thumbs_up',
-      seconds: BODY_MOMENT_SECONDS,
+  it('shows timed parts in the body and releases them after the seconds', () => {
+    const step = at(start, { face: 'smile', gaze: 'left', hands: 'thumbs_up', seconds: 6 }, 1000)
+    expect(step.move).toEqual({
+      body: { ...rest, face: 'smile', gaze: 'left', hands: 'thumbs_up' },
+      moment: null,
     })
+    const due = nextRelease(step.state)
+    expect(due).toBe(1000 + arrivalMs(rest, step.state.body) + 6000)
+    expect(releaseBody(step.state, (due ?? 0) - 1)).toBeNull()
+    const released = releaseBody(step.state, due ?? 0)
+    expect(released?.move).toEqual({ body: rest, moment: null })
+    expect(released && nextRelease(released.state)).toBeNull()
   })
 
-  it('never holds a laugh, a wink, an eye roll, a wave or a nod', () => {
-    const move = moveBody(start, { face: 'laugh', hands: 'wave', head: 'nod', hold: true })
-    expect(move.body).toEqual(start)
-    expect(move.moment).toMatchObject({ face: 'laugh', hands: 'wave', head: 'nod' })
+  it('times the hold from when the limbs arrive, not from when they start', () => {
+    const step = at(start, { limbs: [{ limb: 'both_arms', raise: 180 }], seconds: 10 })
+    const travel = arrivalMs(rest, step.state.body)
+    expect(travel).toBeGreaterThan(1000)
+    expect(nextRelease(step.state)).toBe(travel + 10_000)
+  })
+
+  it('moves slower or quicker with the pace and relaxes at the same pace', () => {
+    const limbs = [{ limb: 'both_arms', raise: 180 }] as const
+    const slow = at(start, { limbs: [...limbs], pace: 'slow' })
+    const quick = at(start, { limbs: [...limbs], pace: 'quick' })
+    expect(slow.state.body.pace).toBe('slow')
+    expect(arrivalMs(rest, slow.state.body)).toBeGreaterThan(arrivalMs(rest, quick.state.body))
+    const released = releaseBody(slow.state, Number.POSITIVE_INFINITY)
+    expect(released?.state.body.pace).toBe('slow')
+    expect(released?.state.body.limbs).toEqual({})
+  })
+
+  it('ends a timed movement early when the part is relaxed again', () => {
+    const lifted = at(start, { limbs: [{ limb: 'both_arms', raise: 180 }], seconds: 30 })
+    const stopped = at(lifted.state, { limbs: [{ limb: 'both_arms', raise: 0 }] }, 2000)
+    expect(stopped.state.body.limbs).toEqual({})
+    expect(nextRelease(stopped.state)).toBeNull()
+    const smiling = at(start, { face: 'smile', gaze: 'up', hands: 'wave', seconds: 30 })
+    const relaxed = at(smiling.state, { face: 'relaxed', gaze: 'student', hands: 'rest' })
+    expect(relaxed.state).toEqual(start)
+  })
+
+  it('keeps a timed movement running while other parts change', () => {
+    const lifted = at(start, { limbs: [{ limb: 'both_arms', raise: 90 }], seconds: 20 })
+    const due = nextRelease(lifted.state)
+    const nodding = at(lifted.state, { head: 'nod', mood: 'happy' }, 3000)
+    expect(nodding.state.body.limbs).toEqual(lifted.state.body.limbs)
+    expect(nextRelease(nodding.state)).toBe(due)
+  })
+
+  it('restarts the timer when the same movement is asked for again', () => {
+    const limbs = [{ limb: 'left_arm', raise: 90 }] as const
+    const first = at(start, { limbs: [...limbs], seconds: 5 })
+    const again = at(first.state, { limbs: [...limbs], seconds: 5 }, 4000)
+    expect(nextRelease(again.state)).toBe(
+      4000 + 5000 + arrivalMs(first.state.body, again.state.body),
+    )
+    expect(releaseBody(again.state, nextRelease(first.state) ?? 0)).toBeNull()
+  })
+
+  it('makes a timed movement held, and a held one timed', () => {
+    const limbs = [{ limb: 'right_arm', raise: 90 }] as const
+    const timed = at(start, { limbs: [...limbs] })
+    expect(nextRelease(at(timed.state, { limbs: [...limbs], hold: true }).state)).toBeNull()
+    const kept = held({ limbs: [...limbs] })
+    expect(nextRelease(at(kept, { limbs: [...limbs], seconds: 3 }).state)).not.toBeNull()
+  })
+
+  it('releases only the parts that are due', () => {
+    const arms = at(start, { limbs: [{ limb: 'both_arms', raise: 90 }], seconds: 20 })
+    const leg = at(arms.state, { limbs: [{ limb: 'right_leg', raise: 30 }], seconds: 2 })
+    const first = releaseBody(leg.state, nextRelease(leg.state) ?? 0)
+    expect(Object.keys(first?.state.body.limbs ?? {})).toEqual(['left_arm', 'right_arm'])
+    expect(first && nextRelease(first.state)).toBe(nextRelease(arms.state))
+  })
+
+  it('plays a laugh, a wink, an eye roll and a nod once', () => {
+    const step = at(start, { face: 'laugh', head: 'nod', hold: true })
+    expect(step.state).toEqual(start)
+    expect(step.move.moment).toEqual({ face: 'laugh', head: 'nod', seconds: BODY_MOMENT_SECONDS })
     for (const face of ['wink', 'eye_roll'] as const) {
-      expect(moveBody(start, { face, hold: true }).moment?.face).toBe(face)
+      expect(at(start, { face, hold: true }).move.moment?.face).toBe(face)
     }
   })
 
+  it('waves only for a while, even when asked to hold it', () => {
+    const step = at(start, { hands: 'wave', hold: true })
+    expect(step.state.body.hands).toBe('wave')
+    expect(nextRelease(step.state)).not.toBeNull()
+  })
+
   it('releases held states with relaxed, rest and student', () => {
-    const held = moveBody(start, { face: 'grin', gaze: 'down', hands: 'pray', hold: true }).body
-    const released = moveBody(held, { face: 'relaxed', gaze: 'student', hands: 'rest' })
-    expect(released).toEqual({ body: start, moment: null })
+    const grin = held({ face: 'grin', gaze: 'down', hands: 'pray' })
+    expect(at(grin, { face: 'relaxed', gaze: 'student', hands: 'rest' }).state).toEqual(start)
   })
 
   it('changes the mood and leaves the rest alone', () => {
-    const held = moveBody(start, { hands: 'show', hold: true }).body
-    expect(moveBody(held, { mood: 'happy' }).body).toEqual({ ...held, mood: 'happy' })
-    expect(moveBody(held, {})).toEqual({ body: held, moment: null })
+    const showing = held({ hands: 'show' })
+    expect(at(showing, { mood: 'happy' }).state.body).toEqual({ ...showing.body, mood: 'happy' })
+    expect(at(showing, {}).move).toEqual({ body: showing.body, moment: null })
+  })
+
+  it('keeps the seconds between one and 120', () => {
+    expect(at(start, { head: 'nod', seconds: 500 }).move.moment?.seconds).toBe(120)
+    expect(at(start, { head: 'nod', seconds: 0 }).move.moment?.seconds).toBe(1)
+    expect(at(start, { head: 'nod', seconds: Number.NaN }).move.moment?.seconds).toBe(
+      BODY_MOMENT_SECONDS,
+    )
   })
 
   const forward = { raise: 90, direction: 'front', bend: 0 } as const
 
   it('holds both arms out in one command', () => {
-    const move = moveBody(start, {
-      limbs: [{ limb: 'both_arms', raise: 90, palm: 'down' }],
-      hold: true,
+    const step = at(start, { limbs: [{ limb: 'both_arms', raise: 90, palm: 'down' }], hold: true })
+    expect(step.state.body.limbs).toEqual({
+      left_arm: { ...forward, palm: 'down' },
+      right_arm: { ...forward, palm: 'down' },
     })
-    expect(move).toEqual({
-      body: {
-        ...start,
-        limbs: { left_arm: { ...forward, palm: 'down' }, right_arm: { ...forward, palm: 'down' } },
-      },
-      moment: null,
-    })
-  })
-
-  it('poses limbs briefly for as many seconds as asked', () => {
-    const move = moveBody(start, { limbs: [{ limb: 'right_leg', raise: 90 }], seconds: 10 })
-    expect(move.body.limbs).toEqual({})
-    expect(move.moment).toEqual({ limbs: { right_leg: forward }, seconds: 10 })
-  })
-
-  it('keeps the brief seconds between one and thirty', () => {
-    expect(moveBody(start, { head: 'nod', seconds: 90 }).moment?.seconds).toBe(30)
-    expect(moveBody(start, { head: 'nod', seconds: 0 }).moment?.seconds).toBe(1)
-    expect(moveBody(start, { head: 'nod', seconds: Number.NaN }).moment?.seconds).toBe(
-      BODY_MOMENT_SECONDS,
-    )
+    expect(nextRelease(step.state)).toBeNull()
   })
 
   it('changes one held limb and lowers another without touching the rest', () => {
-    const held = moveBody(start, {
+    const both = held({
       limbs: [
         { limb: 'both_arms', raise: 90 },
         { limb: 'left_leg', raise: 90 },
       ],
-      hold: true,
-    }).body
-    const next = moveBody(held, {
+    })
+    const next = at(both, {
       limbs: [
         { limb: 'right_arm', raise: 180, direction: 'side' },
         { limb: 'left_leg', raise: 0 },
       ],
       hold: true,
-    }).body
-    expect(next.limbs).toEqual({
+    })
+    expect(next.state.body.limbs).toEqual({
       left_arm: forward,
       right_arm: { raise: 180, direction: 'side', bend: 0 },
     })
   })
 
   it('puts the other leg down before lifting one', () => {
-    const held = moveBody(start, { limbs: [{ limb: 'left_leg', raise: 45 }], hold: true }).body
-    const move = moveBody(held, { limbs: [{ limb: 'right_leg', raise: 45 }], hold: true })
-    expect(move.body.limbs).toEqual({ right_leg: { ...forward, raise: 45 } })
-    expect(move.notes).toEqual(['You put your left leg down to stand on it.'])
+    const left = at(start, { limbs: [{ limb: 'left_leg', raise: 45 }], seconds: 9 }).state
+    const step = at(left, { limbs: [{ limb: 'right_leg', raise: 45 }], hold: true })
+    expect(step.state.body.limbs).toEqual({ right_leg: { ...forward, raise: 45 } })
+    expect(step.state.releases.limbs).toEqual({})
+    expect(step.move.notes).toEqual(['You put your left leg down to stand on it.'])
   })
 
   it('reports limits and refusals as notes', () => {
-    const move = moveBody(start, { limbs: [{ limb: 'both_legs', raise: 30 }], hold: true })
-    expect(move.body.limbs).toEqual({ left_leg: { ...forward, raise: 30 } })
-    expect(move.notes).toHaveLength(1)
+    const step = at(start, { limbs: [{ limb: 'both_legs', raise: 30 }], hold: true })
+    expect(step.state.body.limbs).toEqual({ left_leg: { ...forward, raise: 30 } })
+    expect(step.move.notes).toHaveLength(1)
   })
 
   it('lets an arm pose take over from a held hand gesture', () => {
-    const held = moveBody(start, { hands: 'show', hold: true }).body
-    expect(moveBody(held, { limbs: [{ limb: 'left_arm', raise: 90 }], hold: true }).body).toEqual({
-      ...start,
-      limbs: { left_arm: forward },
-    })
-    const legs = moveBody(held, { limbs: [{ limb: 'left_leg', raise: 30 }], hold: true }).body
-    expect(legs.hands).toBe('show')
+    const showing = held({ hands: 'show' })
+    expect(
+      at(showing, { limbs: [{ limb: 'left_arm', raise: 90 }], hold: true }).state.body,
+    ).toEqual({ ...rest, limbs: { left_arm: forward } })
+    const legs = at(showing, { limbs: [{ limb: 'left_leg', raise: 30 }], hold: true }).state
+    expect(legs.body.hands).toBe('show')
   })
 
   it('lowers posed arms when the hands rest', () => {
-    const held = moveBody(start, {
+    const posed = at(start, {
       limbs: [
         { limb: 'both_arms', raise: 90 },
         { limb: 'right_leg', raise: 20 },
       ],
-      hold: true,
-    }).body
-    expect(moveBody(held, { hands: 'rest' }).body.limbs).toEqual({
-      right_leg: { ...forward, raise: 20 },
-    })
+    }).state
+    const resting = at(posed, { hands: 'rest' }).state
+    expect(resting.body.limbs).toEqual({ right_leg: { ...forward, raise: 20 } })
+    expect(Object.keys(resting.releases.limbs)).toEqual(['right_leg'])
   })
 
   it('produces moves the frontend schema accepts', () => {
@@ -283,14 +353,16 @@ describe('moveBody', () => {
       { limb: 'both_legs', raise: 45, bend: 30 },
     ] as const
     for (const hold of [true, false]) {
-      const move = moveBody(start, { limbs: [...limbs], hold, seconds: 12 })
-      expect(BodyMoveSchema.safeParse(move).success).toBe(true)
+      const step = at(start, { limbs: [...limbs], hold, seconds: 12, pace: 'slow' })
+      expect(BodyMoveSchema.safeParse(step.move).success).toBe(true)
+      const released = releaseBody(step.state, Number.POSITIVE_INFINITY)
+      if (released) expect(BodyMoveSchema.safeParse(released.move).success).toBe(true)
     }
     for (const face of AVATAR_FACES) {
       for (const hands of AVATAR_HANDS) {
         for (const hold of [true, false]) {
-          const move = moveBody(start, { face, hands, head: 'shake', gaze: 'right', hold })
-          expect(BodyMoveSchema.safeParse(move).success).toBe(true)
+          const step = at(start, { face, hands, head: 'shake', gaze: 'right', hold })
+          expect(BodyMoveSchema.safeParse(step.move).success).toBe(true)
         }
       }
     }
@@ -301,45 +373,63 @@ describe('BodyCommandSchema', () => {
   it('accepts partial commands and rejects unknown values', () => {
     expect(BodyCommandSchema.safeParse({ eyes: 'closed' }).success).toBe(true)
     expect(BodyCommandSchema.safeParse({}).success).toBe(true)
+    expect(BodyCommandSchema.safeParse({ pace: 'slow' }).success).toBe(true)
     expect(BodyCommandSchema.safeParse({ hands: 'juggle' }).success).toBe(false)
     expect(BodyCommandSchema.safeParse({ hold: 'yes' }).success).toBe(false)
+    expect(BodyCommandSchema.safeParse({ pace: 'sprint' }).success).toBe(false)
   })
 })
 
 describe('describeBody', () => {
+  const start = startBody('neutral')
+
   it('states every part of the current body', () => {
-    const { body } = moveBody(initialBody('sad'), { eyes: 'closed' })
-    expect(describeBody(body)).toBe(
+    const step = moveBody(startBody('sad'), { eyes: 'closed' }, 0)
+    expect(describeBody(step, 0)).toBe(
       'Done. Your body now: mood sad; face relaxed; eyes closed; looking at the student; hands resting.',
     )
   })
 
-  it('mentions what happens only briefly', () => {
-    const move = moveBody(initialBody('neutral'), { face: 'laugh', head: 'nod' })
-    const text = describeBody(move.body, move.moment)
+  it('mentions what happens only once', () => {
+    const step = moveBody(start, { face: 'laugh', head: 'nod' }, 0)
+    const text = describeBody(step, 0)
     expect(text).toContain('face relaxed')
     expect(text).toContain(
-      `For about ${BODY_MOMENT_SECONDS} seconds you are also laughing, nodding`,
+      `For about ${BODY_MOMENT_SECONDS} seconds you are also laughing, nodding.`,
     )
   })
 
-  it('describes held and brief limbs and passes on the notes', () => {
-    const held = moveBody(initialBody('neutral'), {
-      limbs: [{ limb: 'both_arms', raise: 90, palm: 'down' }],
-      hold: true,
-    })
-    const text = describeBody(held.body, held.moment)
+  it('says when timed limbs come down on their own and passes on the notes', () => {
+    const lifted = moveBody(
+      start,
+      { limbs: [{ limb: 'both_arms', raise: 90, palm: 'down' }], hold: true },
+      0,
+    )
+    const text = describeBody(lifted, 0)
     expect(text).toContain('both arms raised 90° to the front, palms down')
     expect(text).not.toContain('hands resting')
-    const brief = moveBody(held.body, { limbs: [{ limb: 'both_legs', raise: 45 }], seconds: 8 })
-    expect(describeBody(brief.body, brief.moment, brief.notes)).toContain(
-      'For about 8 seconds you hold your left leg lifted 45° to the front, then you go back to that. You cannot lift both legs',
+    expect(text).not.toContain('on your own')
+    const legs = moveBody(
+      lifted.state,
+      { limbs: [{ limb: 'both_legs', raise: 45 }], seconds: 8 },
+      0,
+    )
+    const seconds = Math.round(nextRelease(legs.state)! / 1000)
+    expect(describeBody(legs, 0)).toContain(
+      `left leg lifted 45° to the front. In about ${seconds} seconds you lower your left leg on your own, unless you move again first. You cannot lift both legs`,
+    )
+  })
+
+  it('groups the parts that relax together', () => {
+    const step = moveBody(start, { face: 'smile', limbs: [{ limb: 'both_arms', raise: 90 }] }, 0)
+    expect(describeBody(step, 0)).toMatch(
+      /In about \d+ seconds you relax your face, lower both arms on your own/,
     )
   })
 
   it('describes held hands and gaze', () => {
-    const move = moveBody(initialBody('fear'), { gaze: 'up', hands: 'show', hold: true })
-    const text = describeBody(move.body, move.moment)
+    const step = moveBody(start, { gaze: 'up', hands: 'show', hold: true }, 0)
+    const text = describeBody(step, 0)
     expect(text).toContain('looking up')
     expect(text).toContain('both hands held up')
     expect(text).not.toContain('seconds')

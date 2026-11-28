@@ -262,7 +262,7 @@ export function summarizeTurns(turns: DebugTurn[]): DebugSummary {
   }
 }
 
-const COMMAND_PARTS = ['mood', 'face', 'eyes', 'gaze', 'head', 'hands'] as const
+const COMMAND_PARTS = ['mood', 'face', 'eyes', 'gaze', 'head', 'hands', 'pace'] as const
 
 function describeLimbCommand(limb: LimbCommand): string {
   const direction = limb.direction && limb.direction !== 'front' ? ` ${limb.direction}` : ''
@@ -299,8 +299,8 @@ export function describeMoveOutcome(body: AvatarBody, moment: BodyMoment | null)
   }
   const now = `Holds ${[...describeBodyCommand(held), ...describeLimbs(body.limbs)].join(', ')}`
   if (!moment) return now
-  const { seconds, limbs, ...brief } = moment
-  const parts = [...describeBodyCommand(brief), ...describeLimbs(limbs ?? {})]
+  const { seconds, ...brief } = moment
+  const parts = describeBodyCommand(brief)
   if (parts.length === 0) return now
   return `For ${seconds} s: ${parts.join(', ')}. ${now}`
 }

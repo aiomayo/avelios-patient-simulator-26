@@ -65,6 +65,8 @@ export const LIMB_HANDS = ['relaxed', 'open', 'fist', 'point', 'thumbs_up'] as c
 
 export const LIMB_PALMS = ['down', 'up', 'inward', 'forward'] as const
 
+export const BODY_PACES = ['slow', 'normal', 'quick'] as const
+
 export const AvatarMoodSchema = z.enum(AVATAR_MOODS)
 
 export const AvatarFrameSchema = z.enum(AVATAR_FRAMES)
@@ -90,6 +92,8 @@ export const LimbDirectionSchema = z.enum(LIMB_DIRECTIONS)
 export const LimbHandSchema = z.enum(LIMB_HANDS)
 
 export const LimbPalmSchema = z.enum(LIMB_PALMS)
+
+export const BodyPaceSchema = z.enum(BODY_PACES)
 
 export const LimbPoseSchema = z.object({
   raise: z.number().min(0).max(180),
@@ -166,14 +170,17 @@ export const BodyCommandSchema = z.object({
     .boolean()
     .optional()
     .describe(
-      'true keeps the face, gaze, hands and limbs until you change them, for requests like "keep smiling", "hold your hands up" or "keep your arms there". false or missing does it for a few seconds and then relaxes.',
+      'true keeps the face, gaze, hands and limbs until you change them, for requests like "keep smiling", "hold your hands up" or "keep your arms there until I say". false or missing keeps them for the given seconds and then you relax on your own.',
     ),
   seconds: z
     .number()
     .optional()
     .describe(
-      'Only without hold: how many seconds the move lasts before you relax, from 1 to 30. Default 3. For example 10 for "hold it for ten seconds".',
+      'Only without hold: how many seconds you keep the position once you are in it, before you relax on your own, from 1 to 120. Default 4. Use the time the student asks for, for example 10 for "hold it for ten seconds". Moving there and back takes extra time on top.',
     ),
+  pace: BodyPaceSchema.optional().describe(
+    'How fast you move: slow for careful, stiff, painful or tired movements, quick for a startle or a reflex, normal (default) otherwise. Relaxing afterwards uses the same pace.',
+  ),
 })
 
 export const BodyToolSchema = BodyCommandSchema.extend({
@@ -191,15 +198,13 @@ export const AvatarBodySchema = z.object({
   gaze: AvatarGazeSchema,
   hands: AvatarHandsSchema,
   limbs: LimbPosesSchema,
+  pace: BodyPaceSchema,
 })
 
 export const BodyMomentSchema = z.object({
   face: AvatarFaceSchema.optional(),
-  gaze: AvatarGazeSchema.optional(),
   head: AvatarHeadMoveSchema.optional(),
-  hands: AvatarHandsSchema.optional(),
-  limbs: LimbPosesSchema.optional(),
-  seconds: z.number().positive().max(30),
+  seconds: z.number().positive().max(120),
 })
 
 export const BodyMoveSchema = z.object({
@@ -221,6 +226,7 @@ export type LimbSide = z.infer<typeof LimbSideSchema>
 export type LimbDirection = z.infer<typeof LimbDirectionSchema>
 export type LimbHand = z.infer<typeof LimbHandSchema>
 export type LimbPalm = z.infer<typeof LimbPalmSchema>
+export type BodyPace = z.infer<typeof BodyPaceSchema>
 export type LimbPose = z.infer<typeof LimbPoseSchema>
 export type LimbPoses = z.infer<typeof LimbPosesSchema>
 export type LimbCommand = z.infer<typeof LimbCommandSchema>

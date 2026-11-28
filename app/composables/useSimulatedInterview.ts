@@ -1,4 +1,10 @@
-import { moveBody } from '~engine/domain/avatar'
+import {
+  moveBody,
+  nextRelease,
+  releaseBody,
+  type BodyState,
+  type BodyStep,
+} from '~engine/domain/avatar'
 import type { BodyToolCall } from '~engine/schemas/avatar'
 import type { DebugMetric } from '~engine/schemas/debug'
 import type { Speaker } from '~engine/schemas/transcript'
@@ -109,11 +115,40 @@ export function useSimulatedInterview(hold?: string): InterviewDriver {
   const store = useInterviewStore()
   const debug = useDebugStore()
   let heard = false
+  let bodyState: BodyState = { body: store.patientBody, releases: { limbs: {} } }
+  let releaseTimer: ReturnType<typeof setTimeout> | undefined
+
+  function scheduleRelease() {
+    clearTimeout(releaseTimer)
+    const at = nextRelease(bodyState)
+    if (at === null) return
+    releaseTimer = setTimeout(
+      () => {
+        const step = releaseBody(bodyState, Date.now())
+        if (!step) return scheduleRelease()
+        debug.apply({
+          kind: 'body',
+          source: 'release',
+          reason: 'the timed movement ended',
+          command: {},
+          move: step.move,
+        })
+        apply(step)
+      },
+      Math.max(0, at - Date.now()),
+    )
+  }
+
+  function apply(step: BodyStep) {
+    bodyState = step.state
+    store.moveBody(step.move)
+    scheduleRelease()
+  }
 
   function perform({ reason, ...command }: BodyToolCall) {
-    const move = moveBody(store.patientBody, command)
-    store.moveBody(move)
-    debug.apply({ kind: 'body', source: 'script', reason, command, move })
+    const step = moveBody(bodyState, command, Date.now())
+    debug.apply({ kind: 'body', source: 'script', reason, command, move: step.move })
+    apply(step)
   }
 
   function report(metric: DebugMetric) {
@@ -230,6 +265,8 @@ export function useSimulatedInterview(hold?: string): InterviewDriver {
     if (!patient) return
     cancelled = false
     heard = false
+    clearTimeout(releaseTimer)
+    bodyState = { body: store.patientBody, releases: { limbs: {} } }
     debug.reset()
     debug.session = {
       room: `vip-${patient.id}-simulated`,
@@ -271,6 +308,7 @@ export function useSimulatedInterview(hold?: string): InterviewDriver {
     store.setStudentSpeaking(false)
     for (const timer of timers) clearTimeout(timer)
     timers.clear()
+    clearTimeout(releaseTimer)
   }
 
   async function setMuted(muted: boolean) {

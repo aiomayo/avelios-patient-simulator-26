@@ -22,6 +22,8 @@ import {
   BodyToolSchema,
   DebugMessageSchema,
   SOUND_TAGS,
+  type BodyMove,
+  type BodyStep,
   type DebugMessage,
   type LlmConfig,
   type ToolSpeechLedger,
@@ -40,10 +42,12 @@ import {
   describeBody,
   describePersona,
   describePipeline,
-  initialBody,
   moveBody,
+  nextRelease,
+  releaseBody,
   resolveTurnHandling,
   resolveVoiceConfig,
+  startBody,
   toReplyDebugMessage,
 } from '~engine'
 import { getDatabase } from '~database/client'
@@ -256,25 +260,62 @@ export default defineAgent({
     }
 
     const ledger = createToolSpeechLedger()
-    let body = initialBody(patientCase?.avatar.mood ?? 'neutral')
+    let bodyState = startBody(patientCase?.avatar.mood ?? 'neutral')
+    let delivery = Promise.resolve()
+    let releaseTimer: ReturnType<typeof setTimeout> | undefined
+
+    const deliver = (move: BodyMove) => {
+      const payload = JSON.stringify(move)
+      delivery = delivery.then(async () => {
+        await ctx.room.localParticipant
+          ?.performRpc({
+            destinationIdentity: participant.identity,
+            method: BODY_RPC_METHOD,
+            payload,
+            responseTimeout: BODY_RPC_TIMEOUT_MS,
+          })
+          .catch((error: unknown) => log().warn({ error }, 'body move not delivered'))
+      })
+    }
+
+    const scheduleRelease = () => {
+      clearTimeout(releaseTimer)
+      const at = nextRelease(bodyState)
+      if (at === null) return
+      releaseTimer = setTimeout(
+        () => {
+          const step = releaseBody(bodyState, Date.now())
+          if (!step) return scheduleRelease()
+          publishDebug({
+            kind: 'body',
+            source: 'release',
+            reason: 'the timed movement ended',
+            command: {},
+            move: step.move,
+          })
+          apply(step)
+        },
+        Math.max(0, at - Date.now()),
+      )
+    }
+
+    const apply = (step: BodyStep) => {
+      bodyState = step.state
+      deliver(step.move)
+      scheduleRelease()
+    }
+
     const tools = config.avatarControl
       ? {
           [BODY_TOOL_NAME]: llm.tool({
             description: BODY_TOOL_DESCRIPTION,
             parameters: BodyToolSchema,
             execute: async ({ reason, ...command }, { toolCallId }) => {
-              const move = moveBody(body, command)
-              body = move.body
-              publishDebug({ kind: 'body', source: 'llm', reason, command, move })
-              await ctx.room.localParticipant
-                ?.performRpc({
-                  destinationIdentity: participant.identity,
-                  method: BODY_RPC_METHOD,
-                  payload: JSON.stringify(move),
-                  responseTimeout: BODY_RPC_TIMEOUT_MS,
-                })
-                .catch((error: unknown) => log().warn({ error }, 'body move not delivered'))
-              return new llm.ToolResult(describeBody(move.body, move.moment, move.notes), {
+              const now = Date.now()
+              const step = moveBody(bodyState, command, now)
+              publishDebug({ kind: 'body', source: 'llm', reason, command, move: step.move })
+              apply(step)
+              return new llm.ToolResult(describeBody(step, now), {
                 replyRequired: !ledger.spokeBefore(toolCallId),
               })
             },
@@ -329,6 +370,7 @@ export default defineAgent({
     })
 
     session.on(voice.AgentSessionEventTypes.Close, ({ reason, error }) => {
+      clearTimeout(releaseTimer)
       log().info(`session closed: ${reason}`)
       if (!error) return
       publishDebug({
@@ -344,7 +386,7 @@ export default defineAgent({
         {
           instructions: patientCase
             ? buildPatientInstructions(patientCase, {
-                body: config.avatarControl ? body : undefined,
+                body: config.avatarControl ? bodyState.body : undefined,
                 soundTags: config.tts.soundTags,
               })
             : defaultPatientInstructions(config.tts.soundTags),

@@ -10,7 +10,7 @@ import {
 
 export const DEBUG_IDLE_MOTIONS = ['glance', 'nod', 'eye_contact', 'talking_hands'] as const
 
-export const DEBUG_MOVE_SOURCES = ['llm', 'script'] as const
+export const DEBUG_MOVE_SOURCES = ['llm', 'script', 'release'] as const
 
 export const DebugStageSchema = z.object({
   provider: z.string(),

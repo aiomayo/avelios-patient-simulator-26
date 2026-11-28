@@ -1,5 +1,6 @@
 import type {
   AvatarFace,
+  BodyPace,
   AvatarFrame,
   AvatarGaze,
   AvatarHands,
@@ -75,14 +76,21 @@ export const BODY_TOOL_NAME = 'move_body'
 export const BODY_TOOL_DESCRIPTION =
   'Move your face and body. The student sees your face and upper body, and the view widens to keep your arms and legs in sight when you move them. ' +
   'Call this whenever the student asks you to do something physical, such as smile, close or open your eyes, look somewhere, nod, show your hands, or lift, stretch or bend an arm or leg, ' +
-  'and in the same reply say your words. Put everything one request asks for into a single call: "lift both arms" is one limbs entry with both_arms, ' +
+  'and in the same reply say your words. The call returns at once and the movement plays while you keep talking, so never wait for it. ' +
+  'Put everything one request asks for into a single call: "lift both arms" is one limbs entry with both_arms, ' +
   '"hold your arms straight out in front of you, palms up" is both_arms with raise 90, direction front and palm up. Set only the parts that change. ' +
+  'Without hold you keep the position for seconds and then relax on your own; "lift both arms for ten seconds" is both_arms with raise 180 and seconds 10. ' +
   'For examination positions the student wants you to keep, such as a drift test or a range of motion test, set hold to true and keep it until they let you relax. ' +
-  'The result tells you what your body looks like now.'
+  'When the student says stop, enough or put it down, call again at once and lower or relax that part: raise 0 for a limb, hands rest, face relaxed, gaze student. That also ends a timed movement early. ' +
+  'Pick a pace that fits how the patient feels. The result tells you what your body looks like now and when it relaxes on its own.'
 
-export const BODY_MOMENT_SECONDS = 3
+export const BODY_MOMENT_SECONDS = 4
 
-export const BODY_MOMENT_LIMITS = { min: 1, max: 30 } as const
+export const BODY_MOMENT_LIMITS = { min: 1, max: 120 } as const
+
+export const BODY_PACE_FACTORS: Record<BodyPace, number> = { slow: 1.7, normal: 1, quick: 0.65 }
+
+export const BODY_PACE_ORDER: readonly BodyPace[] = ['quick', 'normal', 'slow']
 
 export type LimbKind = 'arm' | 'leg'
 
@@ -363,4 +371,5 @@ export const BODY_RULE =
   'Never only say that you are doing it. Put everything one request asks for into the same call. ' +
   'On your own, use it rarely and only when the patient would really react, for example wincing at sudden pain. ' +
   'Held things stay until you change them: if you closed your eyes, they stay closed until you open them, and you open them as soon as the student says so. The same goes for arms and legs you hold up. ' +
+  'Timed movements end on their own after their seconds, and you end any movement early as soon as the student asks you to stop. Keep talking normally while you move. ' +
   `The ${BODY_TOOL_NAME} result tells you what your body looks like now, including anything you could not do. Never describe your movements in words.`

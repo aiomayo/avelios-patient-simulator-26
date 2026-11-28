@@ -1,9 +1,11 @@
 import {
   BODY_MOMENT_LIMITS,
   BODY_MOMENT_SECONDS,
+  BODY_PACE_ORDER,
   CLOSE_UP_FACES,
   EXPRESSION_MOODS,
   FACE_LABELS,
+  FRAME_MOTION,
   FRAME_REACH,
   GAZE_LABELS,
   GAZE_LIMITS,
@@ -12,6 +14,8 @@ import {
   HEAD_LABELS,
   HOLDABLE_FACES,
   HOLDABLE_HANDS,
+  LIMB_LABELS,
+  LIMB_PAIRS,
   MOVE_STAGING,
   SPOTLIGHT_FRAMES,
   SPOTLIGHT_TIMING,
@@ -25,10 +29,12 @@ import type {
   BodyCommand,
   BodyMoment,
   BodyMove,
+  BodyPace,
   LimbPoses,
   LimbSide,
 } from '../schemas/avatar'
-import { describeLimbs, resolveLimbs } from './limbs'
+import { LIMB_SIDES } from '../schemas/avatar'
+import { describeLimbs, limbSteps, resolveLimbs } from './limbs'
 
 export type AvatarAttention = 'student' | 'away' | 'rest'
 
@@ -88,7 +94,41 @@ export function gazeToward(origin: Point, pointer: Point, reach: number): Gaze {
 }
 
 export function initialBody(mood: AvatarMood): AvatarBody {
-  return { mood, face: 'relaxed', eyes: 'open', gaze: 'student', hands: 'rest', limbs: {} }
+  return {
+    mood,
+    face: 'relaxed',
+    eyes: 'open',
+    gaze: 'student',
+    hands: 'rest',
+    limbs: {},
+    pace: 'normal',
+  }
+}
+
+export interface BodyRelease {
+  at: number
+  pace: BodyPace
+}
+
+export interface BodyReleases {
+  face?: BodyRelease
+  gaze?: BodyRelease
+  hands?: BodyRelease
+  limbs: Partial<Record<LimbSide, BodyRelease>>
+}
+
+export interface BodyState {
+  body: AvatarBody
+  releases: BodyReleases
+}
+
+export interface BodyStep {
+  state: BodyState
+  move: BodyMove
+}
+
+export function startBody(mood: AvatarMood): BodyState {
+  return { body: initialBody(mood), releases: { limbs: {} } }
 }
 
 export function describeInitialBody(body: AvatarBody): string {
@@ -97,10 +137,13 @@ export function describeInitialBody(body: AvatarBody): string {
 
 const ARMS: readonly LimbSide[] = ['left_arm', 'right_arm']
 
-function without(limbs: LimbPoses, sides: readonly LimbSide[]): LimbPoses {
+function without<T>(
+  limbs: Partial<Record<LimbSide, T>>,
+  sides: readonly LimbSide[],
+): Partial<Record<LimbSide, T>> {
   return Object.fromEntries(
     Object.entries(limbs).filter(([side]) => !sides.includes(side as LimbSide)),
-  ) as LimbPoses
+  ) as Partial<Record<LimbSide, T>>
 }
 
 const OTHER_LEG: Partial<Record<LimbSide, LimbSide>> = {
@@ -113,18 +156,37 @@ function momentSeconds(seconds: number | undefined): number {
   return Math.min(BODY_MOMENT_LIMITS.max, Math.max(BODY_MOMENT_LIMITS.min, seconds))
 }
 
-export function moveBody(body: AvatarBody, command: BodyCommand): BodyMove {
+type TimedPart = 'face' | 'gaze' | 'hands'
+
+export function arrivalMs(from: AvatarBody, to: AvatarBody): number {
+  const travel = limbSteps(from.limbs, to.limbs, to.pace).reduce((sum, step) => sum + step.ms, 0)
+  const widens = moveOrder(chooseFrame(from), chooseFrame(to)) === 'frame_first'
+  return travel + (widens ? FRAME_MOTION.glideMs : 0)
+}
+
+export function moveBody(state: BodyState, command: BodyCommand, now: number): BodyStep {
   const hold = command.hold === true
-  const next: AvatarBody = { ...body, limbs: { ...body.limbs } }
+  const body = state.body
+  const next: AvatarBody = { ...body, limbs: { ...body.limbs }, pace: command.pace ?? 'normal' }
+  const releases: BodyReleases = { ...state.releases, limbs: { ...state.releases.limbs } }
+  const timed: TimedPart[] = []
+  const timedLimbs: LimbSide[] = []
   const moment: Omit<BodyMoment, 'seconds'> = {}
   const notes: string[] = []
+
+  const rest = (sides: readonly LimbSide[]) => {
+    next.limbs = without(next.limbs, sides)
+    releases.limbs = without(releases.limbs, sides)
+  }
 
   if (command.mood) next.mood = command.mood
   if (command.eyes) next.eyes = command.eyes
 
   if (command.face) {
-    if (command.face === 'relaxed' || (hold && HOLDABLE_FACES.includes(command.face))) {
+    delete releases.face
+    if (HOLDABLE_FACES.includes(command.face)) {
       next.face = command.face
+      if (command.face !== 'relaxed' && !hold) timed.push('face')
     } else {
       next.face = 'relaxed'
       moment.face = command.face
@@ -132,22 +194,16 @@ export function moveBody(body: AvatarBody, command: BodyCommand): BodyMove {
   }
 
   if (command.gaze) {
-    if (command.gaze === 'student' || hold) {
-      next.gaze = command.gaze
-    } else {
-      next.gaze = 'student'
-      moment.gaze = command.gaze
-    }
+    delete releases.gaze
+    next.gaze = command.gaze
+    if (command.gaze !== 'student' && !hold) timed.push('gaze')
   }
 
   if (command.hands) {
-    if (command.hands === 'rest' || (hold && HOLDABLE_HANDS.includes(command.hands))) {
-      next.hands = command.hands
-    } else {
-      next.hands = 'rest'
-      moment.hands = command.hands
-    }
-    if (command.hands === 'rest') next.limbs = without(next.limbs, ARMS)
+    delete releases.hands
+    next.hands = command.hands
+    if (command.hands === 'rest') rest(ARMS)
+    else if (!hold || !HOLDABLE_HANDS.includes(command.hands)) timed.push('hands')
   }
 
   if (command.head) moment.head = command.head
@@ -155,43 +211,123 @@ export function moveBody(body: AvatarBody, command: BodyCommand): BodyMove {
   if (command.limbs) {
     const resolved = resolveLimbs(command.limbs)
     notes.push(...resolved.notes)
-    next.limbs = without(next.limbs, resolved.rested)
-    const brief: LimbPoses = {}
+    rest(resolved.rested)
     for (const [side, pose] of Object.entries(resolved.poses) as [
       LimbSide,
       LimbPoses[LimbSide],
     ][]) {
       const other = OTHER_LEG[side]
       if (other && next.limbs[other]) {
-        next.limbs = without(next.limbs, [other])
+        rest([other])
         notes.push(`You put your ${other.replace('_', ' ')} down to stand on it.`)
       }
-      if (hold) next.limbs[side] = pose
-      else {
-        next.limbs = without(next.limbs, [side])
-        brief[side] = pose
-      }
+      next.limbs[side] = pose
+      releases.limbs = without(releases.limbs, [side])
+      if (!hold) timedLimbs.push(side)
     }
-    if (!command.hands && ARMS.some((arm) => resolved.poses[arm])) next.hands = 'rest'
-    if (Object.keys(brief).length > 0) moment.limbs = brief
+    if (!command.hands && ARMS.some((arm) => resolved.poses[arm])) {
+      next.hands = 'rest'
+      delete releases.hands
+    }
   }
 
-  const brief = Object.keys(moment).length > 0
+  const seconds = momentSeconds(command.seconds)
+  if (timed.length > 0 || timedLimbs.length > 0) {
+    const release = { at: now + arrivalMs(body, next) + seconds * 1000, pace: next.pace }
+    for (const part of timed) releases[part] = release
+    for (const side of timedLimbs) releases.limbs[side] = release
+  }
+
   const move: BodyMove = {
     body: next,
-    moment: brief ? { ...moment, seconds: momentSeconds(command.seconds) } : null,
+    moment: Object.keys(moment).length > 0 ? { ...moment, seconds } : null,
   }
   if (notes.length > 0) move.notes = notes
-  return move
+  return { state: { body: next, releases }, move }
+}
+
+function due(release: BodyRelease | undefined, now: number): release is BodyRelease {
+  return release !== undefined && release.at <= now
+}
+
+function slowest(paces: readonly BodyPace[]): BodyPace {
+  return paces.reduce<BodyPace>(
+    (most, pace) => (BODY_PACE_ORDER.indexOf(pace) > BODY_PACE_ORDER.indexOf(most) ? pace : most),
+    'quick',
+  )
+}
+
+export function releaseBody(state: BodyState, now: number): BodyStep | null {
+  const next: AvatarBody = { ...state.body, limbs: { ...state.body.limbs } }
+  const releases: BodyReleases = { ...state.releases, limbs: { ...state.releases.limbs } }
+  const paces: BodyPace[] = []
+  if (due(releases.face, now)) {
+    paces.push(releases.face.pace)
+    next.face = 'relaxed'
+    delete releases.face
+  }
+  if (due(releases.gaze, now)) {
+    paces.push(releases.gaze.pace)
+    next.gaze = 'student'
+    delete releases.gaze
+  }
+  if (due(releases.hands, now)) {
+    paces.push(releases.hands.pace)
+    next.hands = 'rest'
+    delete releases.hands
+  }
+  for (const side of LIMB_SIDES) {
+    const release = releases.limbs[side]
+    if (!due(release, now)) continue
+    paces.push(release.pace)
+    next.limbs = without(next.limbs, [side])
+    releases.limbs = without(releases.limbs, [side])
+  }
+  if (paces.length === 0) return null
+  next.pace = slowest(paces)
+  return { state: { body: next, releases }, move: { body: next, moment: null } }
+}
+
+export function nextRelease(state: BodyState): number | null {
+  const { limbs, ...parts } = state.releases
+  const times = [...Object.values(parts), ...Object.values(limbs)].map((release) => release.at)
+  return times.length > 0 ? Math.min(...times) : null
 }
 
 function momentParts(moment: BodyMoment): string[] {
   const parts: string[] = []
   if (moment.face) parts.push(FACE_LABELS[moment.face])
-  if (moment.gaze) parts.push(GAZE_LABELS[moment.gaze])
   if (moment.head) parts.push(HEAD_LABELS[moment.head])
-  if (moment.hands) parts.push(HANDS_LABELS[moment.hands])
   return parts
+}
+
+const RELEASE_LABELS: Record<TimedPart, string> = {
+  face: 'relax your face',
+  gaze: 'look back at the student',
+  hands: 'rest your hands',
+}
+
+function releaseParts(releases: BodyReleases, at: number): string[] {
+  const parts = (['face', 'gaze', 'hands'] as const)
+    .filter((part) => releases[part]?.at === at)
+    .map((part) => RELEASE_LABELS[part])
+  for (const { pair, sides } of LIMB_PAIRS) {
+    const lowered = sides.filter((side) => releases.limbs[side]?.at === at)
+    if (lowered.length === sides.length) parts.push(`lower ${pair}`)
+    else for (const side of lowered) parts.push(`lower your ${LIMB_LABELS[side]}`)
+  }
+  return parts
+}
+
+function describeReleases(releases: BodyReleases, now: number): string[] {
+  const { limbs, ...rest } = releases
+  const times = [...new Set([...Object.values(rest), ...Object.values(limbs)].map((r) => r.at))]
+  return times
+    .sort((a, b) => a - b)
+    .map((at) => {
+      const seconds = Math.max(1, Math.round((at - now) / 1000))
+      return `In about ${seconds} seconds you ${releaseParts(releases, at).join(', ')} on your own, unless you move again first.`
+    })
 }
 
 export interface FrameInput {
@@ -251,18 +387,12 @@ export function readyToMove(input: StagingInput): boolean {
   )
 }
 
-function yours(phrase: string): string {
-  return phrase.startsWith('both') ? phrase : `your ${phrase}`
-}
-
-export function describeBody(
-  body: AvatarBody,
-  moment: BodyMoment | null = null,
-  notes: readonly string[] = [],
-): string {
-  const limbs = describeLimbs(body.limbs ?? {})
-  const armsPosed = ARMS.some((arm) => body.limbs?.[arm])
-  const now = [
+export function describeBody(step: BodyStep, now: number): string {
+  const { body, releases } = step.state
+  const { moment, notes = [] } = step.move
+  const limbs = describeLimbs(body.limbs)
+  const armsPosed = ARMS.some((arm) => body.limbs[arm])
+  const current = [
     `mood ${body.mood}`,
     `face ${FACE_LABELS[body.face]}`,
     `eyes ${body.eyes}`,
@@ -270,19 +400,12 @@ export function describeBody(
     ...(body.hands === 'rest' && armsPosed ? [] : [HANDS_LABELS[body.hands]]),
     ...limbs,
   ].join('; ')
-  const sentences = [`Done. Your body now: ${now}.`]
+  const sentences = [`Done. Your body now: ${current}.`]
   if (moment) {
     const states = momentParts(moment)
-    const poses = describeLimbs(moment.limbs ?? {}).map(yours)
-    const clauses = [
-      ...(states.length > 0 ? [`you are also ${states.join(', ')}`] : []),
-      ...(poses.length > 0 ? [`you hold ${poses.join(', ')}`] : []),
-    ]
-    if (clauses.length > 0)
-      sentences.push(
-        `For about ${moment.seconds} seconds ${clauses.join(' and ')}, then you go back to that.`,
-      )
+    if (states.length > 0)
+      sentences.push(`For about ${moment.seconds} seconds you are also ${states.join(', ')}.`)
   }
-  sentences.push(...notes)
+  sentences.push(...describeReleases(releases, now), ...notes)
   return sentences.join(' ')
 }

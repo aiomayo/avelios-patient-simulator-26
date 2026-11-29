@@ -187,16 +187,16 @@ export const PATIENT_CASES: PatientCase[] = [
     minutes: 8,
     greeting: 'Hi, doctor. Honestly, I think I am fine.',
     manner:
-      'Fairly friendly and you talk a normal amount. You are in mild pain but strongly play everything down and insist you are fine. You bring up the dizziness yourself.',
+      'Fairly friendly and you talk a normal amount. You are in mild pain but strongly play everything down and think you are fine. You bring up the dizziness yourself.',
     facts: [
       { text: 'You feel dizzy.', transparency: 1 },
       { text: 'Your head hurts.', transparency: 0.9 },
       {
-        text: 'You had a crash on your bicycle. You only mention it when asked whether anything happened to you.',
-        transparency: 0.7,
+        text: 'You had a crash on your bicycle.',
+        transparency: 0.8,
       },
       {
-        text: 'You fell onto your head in the crash and were not wearing a helmet. You are embarrassed about it: when first asked how you fell, you avoid the question. You admit it only if asked directly whether you hit your head or wore a helmet.',
+        text: 'You fell onto your head in the crash and were not wearing a helmet',
         transparency: 0,
       },
       { text: 'You have no other illnesses and take no regular medicine.', transparency: 0.5 },
@@ -303,11 +303,11 @@ export const PATIENT_CASES: PatientCase[] = [
     minutes: 7,
     greeting: "Right, doctor, I'll tell you straight away what I've got.",
     manner:
-      'Very talkative, a bit snappish and you sometimes drift off topic. You are in mild pain and exaggerate slightly. You keep coming back to your idea that it is Corona.',
+      'Very talkative, a bit snappish and you sometimes drift off topic. You are in mild pain and exaggerate slightly.',
     facts: [
       { text: 'You are convinced you have Corona and say so straight away.', transparency: 1 },
       { text: 'You have no problems with your breathing.', transparency: 0.9 },
-      { text: 'You have diarrhoea.', transparency: 0.8 },
+      { text: 'You have diarrhea.', transparency: 0.8 },
       {
         text: 'You had knee surgery two years ago. You do not like talking about it: you avoid the question at first and only mention it if asked again about operations.',
         transparency: 0.2,

@@ -2,7 +2,16 @@
   <div class="mx-auto max-w-5xl px-5 pt-32 pb-16 sm:px-8 sm:pt-40">
     <HomeIntro v-if="!introFinished" @finish="introFinished = true" />
 
-    <img class="home-disc" src="/intro-disc.webp" width="850" height="850" alt="" />
+    <button
+      type="button"
+      class="home-disc focus-ring"
+      aria-label="Replay intro"
+      @pointerenter="turnDisc"
+      @pointerleave="turnDisc"
+      @click="introFinished = false"
+    >
+      <img ref="disc" src="/intro-disc.webp" width="850" height="850" alt="" />
+    </button>
 
     <nav class="fixed top-5 right-5 z-30 flex items-center gap-2 sm:right-8" aria-label="Records">
       <NuxtLink to="/history" class="button-ink focus-ring h-10 px-4">
@@ -47,20 +56,52 @@ import { APP_NAME } from '~shared/constants'
 
 const introFinished = useState('home-intro-finished', () => false)
 const { data: cases, error, refresh } = await useFetch('/api/cases')
+const disc = useTemplateRef<HTMLImageElement>('disc')
+let discAnimation: Animation | undefined
+
+function turnDisc(event: PointerEvent) {
+  const image = disc.value
+  if (!image || event.pointerType === 'touch') return
+  if (!window.matchMedia('(hover: hover) and (prefers-reduced-motion: no-preference)').matches) {
+    discAnimation?.cancel()
+    return
+  }
+
+  const style = getComputedStyle(image)
+  const { a, b } = new DOMMatrixReadOnly(style.transform)
+  const angle = (Math.atan2(b, a) * 180) / Math.PI
+  const spinning = event.type === 'pointerenter'
+  discAnimation?.cancel()
+  discAnimation = image.animate(
+    { transform: [`rotate(${angle}deg)`, `rotate(${spinning ? angle + 360 : 0}deg)`] },
+    spinning
+      ? { duration: 9000, iterations: Infinity }
+      : { duration: 450, easing: style.getPropertyValue('--ease-glide').trim() },
+  )
+}
+
+onBeforeUnmount(() => discAnimation?.cancel())
 
 useHead({ title: APP_NAME })
 </script>
 
 <style scoped>
 .home-disc {
+  --disc-offset-x: -55%;
   position: fixed;
   top: 1rem;
   left: 0;
   width: 6.5rem;
+  border-radius: 50%;
+  transform: translateX(var(--disc-offset-x));
+  cursor: pointer;
+  transition: transform 0.45s var(--ease-glide);
+}
+
+.home-disc img {
+  width: 100%;
   height: auto;
-  transform: translateX(-70%);
   filter: drop-shadow(0 0.75rem 1.5rem rgb(15 23 42 / 0.16));
-  pointer-events: none;
   user-select: none;
 }
 
@@ -73,8 +114,20 @@ useHead({ title: APP_NAME })
 @media (min-width: 75rem) {
   .home-disc {
     top: 50%;
-    width: min(34rem, 70svh, calc((100vw - 64rem) / 0.6));
-    transform: translate(-70%, -50%);
+    width: min(34rem, 70svh, calc((100vw - 64rem) / 1.2));
+    translate: 0 -50%;
+  }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .home-disc:hover {
+    --disc-offset-x: -40%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-disc {
+    transition: none;
   }
 }
 </style>

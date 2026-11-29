@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { PATIENT_CASES } from '~engine/config/cases'
 import { toCaseSummary } from '~engine/domain/case'
-import { PatientCaseSchema } from '~engine/schemas/case'
+import { CaseAdmissionSchema, PatientCaseSchema } from '~engine/schemas/case'
 import { INSTRUMENT_IDS } from '~engine/schemas/instrument'
 
 describe('patient cases', () => {
@@ -29,6 +29,18 @@ describe('patient cases', () => {
   })
 })
 
+describe('CaseAdmissionSchema', () => {
+  it('exposes only the presenting complaint, triage note and chart history', () => {
+    for (const patientCase of PATIENT_CASES) {
+      expect(CaseAdmissionSchema.parse(patientCase)).toEqual({
+        complaint: patientCase.complaint,
+        triageNote: patientCase.triageNote,
+        ...(patientCase.chartHistory && { chartHistory: patientCase.chartHistory }),
+      })
+    }
+  })
+})
+
 describe('toCaseSummary', () => {
   it('keeps the id and avatar of each case', () => {
     for (const patientCase of PATIENT_CASES) {
@@ -45,6 +57,7 @@ describe('toCaseSummary', () => {
         'complaint',
         'quote',
         'triageNote',
+        'chartHistory',
         'vitals',
         'diagnosis',
         'differentials',

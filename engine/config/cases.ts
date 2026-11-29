@@ -27,6 +27,7 @@ export const PATIENT_CASES: PatientCase[] = [
     complaint: 'Chest pain',
     quote: 'My chest hurts, doctor. It has been pressing for a while now.',
     triageNote: 'Chest pain since this morning. Pale, clammy and holding her chest.',
+    chartHistory: 'Known high blood pressure.',
     vitals: [
       {
         instrument: 'pulse',
@@ -364,7 +365,8 @@ export const PATIENT_CASES: PatientCase[] = [
     setting: 'Emergency department',
     complaint: 'Passed out',
     quote: 'I passed out. One moment I was fine, then I was on the ground.',
-    triageNote: 'Collapsed while playing football. Awake and talking now. Known diabetic.',
+    triageNote: 'Collapsed while playing football. Awake and talking now.',
+    chartHistory: 'Known diabetes.',
     vitals: [
       {
         instrument: 'pulse',

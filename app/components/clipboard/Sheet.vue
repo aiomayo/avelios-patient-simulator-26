@@ -1,14 +1,14 @@
 <template>
   <div ref="pile" class="sheet-pile">
     <Transition :name="motion" @before-leave="lift" @enter="land">
-      <article :key="sheetKey" class="sheet">
+      <article :key="sheetKey" class="sheet" :class="{ 'sheet-scrollable': scrollable }">
         <header class="sheet-head">
           <h2 class="sheet-title">
             <slot name="title">{{ title }}</slot>
           </h2>
           <slot name="aside" />
         </header>
-        <div class="sheet-body">
+        <div class="sheet-body" :tabindex="scrollable ? 0 : undefined">
           <slot />
         </div>
       </article>
@@ -24,6 +24,7 @@ withDefaults(
     sheetKey: string
     title: string
     motion?: SheetMotion
+    scrollable?: boolean
   }>(),
   { motion: 'slide-left' },
 )
@@ -100,6 +101,22 @@ function land(el: Element) {
   .sheet {
     padding: calc(var(--clip-cover, 0px) + 1.25rem) 2rem 2rem;
   }
+}
+
+.sheet-scrollable {
+  min-height: var(--clipboard-sheet-min-height, 0px);
+  max-height: var(--clipboard-sheet-max-height, 28rem);
+}
+
+.sheet-scrollable .sheet-body {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.sheet-scrollable .sheet-body:focus-visible {
+  outline: 2px solid var(--patient);
+  outline-offset: -2px;
 }
 
 .slide-left-leave-active,

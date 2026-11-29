@@ -94,6 +94,16 @@
         hint="What the nurse wrote down at the door."
         :error="error('triageNote')"
       />
+      <PaperField
+        :model-value="file.chartHistory ?? ''"
+        label="Known history"
+        type="area"
+        name="chartHistory"
+        hint="Medical history already documented for the student to read during the interview."
+        :error="error('chartHistory')"
+        optional
+        @update:model-value="file.chartHistory = $event"
+      />
     </div>
   </div>
 </template>

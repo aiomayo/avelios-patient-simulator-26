@@ -1,5 +1,5 @@
 <template>
-  <div class="board">
+  <div class="board" :class="{ 'board-static': staticPosition }">
     <div v-if="$slots.tabs" class="board-tabs">
       <div class="board-rail">
         <slot name="tabs" />
@@ -14,14 +14,22 @@
   </div>
 </template>
 
+<script setup lang="ts">
+defineProps<{ staticPosition?: boolean }>()
+</script>
+
 <style scoped>
 .board {
-  --w: min(100vw - 2rem, 46rem);
+  --w: var(--clipboard-board-width, min(100vw - 2rem, 46rem));
   --unit: calc(var(--w) / 1041);
   position: relative;
   width: var(--w);
   margin-inline: auto;
   animation: board-rise 0.7s var(--ease-glide) both;
+}
+
+.board-static {
+  animation: none;
 }
 
 .board-back {

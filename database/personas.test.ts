@@ -66,6 +66,15 @@ describe('savePersona', () => {
     expect(() => savePersona(database, { ...first, age: 0, facts: ['changed'] })).toThrow()
     expect(findPersona(database, first.id)).toEqual(first)
   })
+
+  it('stores and clears chart history independently of interview facts', () => {
+    savePersona(database, { ...first, chartHistory: 'Previous surgery documented.' })
+    expect(findPersona(database, first.id)?.chartHistory).toBe('Previous surgery documented.')
+
+    const { chartHistory: _chartHistory, ...withoutHistory } = first
+    savePersona(database, withoutHistory)
+    expect(findPersona(database, first.id)).toEqual(withoutHistory)
+  })
 })
 
 describe('removePersona', () => {

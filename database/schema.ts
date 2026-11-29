@@ -27,6 +27,7 @@ export const personas = sqliteTable(
     complaint: text().notNull(),
     quote: text().notNull(),
     triageNote: text('triage_note').notNull(),
+    chartHistory: text('chart_history'),
     greeting: text().notNull(),
     manner: text().notNull(),
     concern: text().notNull(),

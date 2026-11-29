@@ -65,6 +65,7 @@
     <InterviewDock
       v-model:confirming="confirming"
       v-model:kit-open="kitOpen"
+      :patient="patient"
       :readings="store.readings"
       :measuring="store.measuring"
       :muted="store.muted"

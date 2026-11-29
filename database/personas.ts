@@ -39,6 +39,7 @@ function toPersona(
     complaint: row.complaint,
     quote: row.quote,
     triageNote: row.triageNote,
+    ...(row.chartHistory && { chartHistory: row.chartHistory }),
     vitals: vitals.map(({ instrument, label, value, unit, indicated, rationale }) => ({
       instrument,
       label,
@@ -112,6 +113,7 @@ function writePersona(writer: Writer, persona: PatientCase): void {
     differentials,
     vocabulary = [],
     checklist,
+    chartHistory,
     ...fields
   } = persona
   const row = {
@@ -119,6 +121,7 @@ function writePersona(writer: Writer, persona: PatientCase): void {
     avatarModel: avatar.model,
     avatarRig: avatar.rig,
     avatarMood: avatar.mood,
+    chartHistory: chartHistory || null,
   }
   writer
     .insert(personas)

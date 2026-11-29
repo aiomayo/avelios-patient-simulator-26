@@ -47,6 +47,7 @@ export const PatientCaseSchema = CaseSummarySchema.extend({
   complaint: z.string().min(1),
   quote: z.string().min(1),
   triageNote: z.string().min(1),
+  chartHistory: z.string().trim().max(1000).optional(),
   vitals: z.array(VitalSchema),
   greeting: z.string().min(1),
   manner: z.string().min(1),
@@ -60,8 +61,15 @@ export const PatientCaseSchema = CaseSummarySchema.extend({
   checklist: z.array(ChecklistItemSchema).min(1),
 })
 
+export const CaseAdmissionSchema = PatientCaseSchema.pick({
+  complaint: true,
+  triageNote: true,
+  chartHistory: true,
+})
+
 export type ChecklistCategory = z.infer<typeof ChecklistCategorySchema>
 export type ChecklistItem = z.infer<typeof ChecklistItemSchema>
 export type Vital = z.infer<typeof VitalSchema>
 export type CaseSummary = z.infer<typeof CaseSummarySchema>
+export type CaseAdmission = z.infer<typeof CaseAdmissionSchema>
 export type PatientCase = z.infer<typeof PatientCaseSchema>

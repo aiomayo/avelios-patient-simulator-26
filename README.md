@@ -244,7 +244,7 @@ Changes are stored in SQLite and apply to the next interview. New patients can c
 | SpongeBob SquarePants | 32  | General practice     | Foundation   |
 | Steffan Weber         | 41  | General practice     | Intermediate |
 | Sara Fuchs            | 17  | Emergency department | Intermediate |
-| Jürgen Franke         | 82  | General practice     | Intermediate |
+| Jürgen Franke         | 82  | Emergency department | Intermediate |
 | Theresa Berger        | 32  | Emergency department | Advanced     |
 
 They are defined in `engine/config/cases.ts` and seeded once into an empty database.

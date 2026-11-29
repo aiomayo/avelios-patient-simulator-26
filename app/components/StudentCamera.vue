@@ -2,13 +2,18 @@
   <Transition name="camera">
     <figure
       v-if="track"
-      class="glass pointer-events-none fixed bottom-28 left-5 z-30 overflow-hidden rounded-2xl sm:left-8 lg:bottom-6"
-      :class="resizing && 'select-none'"
-      :style="{ width: `${width}px` }"
+      class="glass self-view fixed top-0 left-0 z-30 overflow-hidden rounded-2xl"
+      :class="{
+        'select-none': resizing || dragging,
+        grabbing: dragging,
+        glide: !resizing && !dragging,
+      }"
+      :style="{ width: `${width}px`, translate: `${position.x}px ${position.y}px` }"
+      @pointerdown="beginDrag"
     >
       <video
         ref="video"
-        class="mirror aspect-[4/3] w-full object-cover"
+        class="mirror pointer-events-none aspect-[4/3] w-full object-cover"
         autoplay
         muted
         playsinline
@@ -22,7 +27,7 @@
         :aria-valuemin="SELF_VIEW.minWidth"
         :aria-valuemax="limit"
         :aria-valuenow="width"
-        @pointerdown="beginResize"
+        @pointerdown.stop="beginResize"
         @keydown="resizeByKey"
       />
       <figcaption class="sr-only">Your camera</figcaption>
@@ -33,9 +38,21 @@
 
 <script setup lang="ts">
 import { SELF_VIEW } from '~engine/config/camera'
-import { fitSelfView, resizeSelfView, selfViewLimit } from '~engine/domain/camera'
+import {
+  dockSelfView,
+  fitSelfView,
+  moveSelfView,
+  parseSelfViewDock,
+  placeSelfView,
+  resizeSelfView,
+  selfViewLimit,
+  type Viewport,
+} from '~engine/domain/camera'
+import type { Point } from '~engine/domain/avatar'
+import type { SelfViewDock } from '~engine/schemas/camera'
 
 const SIZE_KEY = 'vip:camera-width'
+const DOCK_KEY = 'vip:camera-dock'
 
 const props = defineProps<{
   track: MediaStreamTrack | null
@@ -44,12 +61,20 @@ const props = defineProps<{
 }>()
 
 const video = ref<HTMLVideoElement | null>(null)
-const viewport = ref(1024)
+const viewport = ref<Viewport>({ width: 1024, height: 768 })
 const preferred = ref<number>(SELF_VIEW.defaultWidth)
+const dock = ref<SelfViewDock>(SELF_VIEW.defaultDock)
+const held = ref<Point | null>(null)
 const resizing = ref(false)
+const dragging = computed(() => held.value !== null)
 
-const limit = computed(() => selfViewLimit(viewport.value))
-const width = computed(() => fitSelfView(preferred.value, viewport.value))
+const limit = computed(() => selfViewLimit(viewport.value.width))
+const width = computed(() => fitSelfView(preferred.value, viewport.value.width))
+const position = computed(() =>
+  held.value
+    ? moveSelfView(held.value, width.value, viewport.value)
+    : placeSelfView(dock.value, width.value, viewport.value),
+)
 
 const announcement = computed(() =>
   props.snapshotAt ? `${props.patientName} looked at your camera` : '',
@@ -63,12 +88,44 @@ watch(
   { flush: 'post' },
 )
 
-function save() {
+function store(key: string, value: string) {
   try {
-    localStorage.setItem(SIZE_KEY, String(width.value))
+    localStorage.setItem(key, value)
   } catch {
     return
   }
+}
+
+function save() {
+  store(SIZE_KEY, String(width.value))
+}
+
+function beginDrag(event: PointerEvent) {
+  if (event.button !== 0) return
+  event.preventDefault()
+  const frame = event.currentTarget as HTMLElement
+  frame.setPointerCapture(event.pointerId)
+  const pointer = { x: event.clientX, y: event.clientY }
+  const origin = position.value
+  held.value = origin
+
+  const move = (next: PointerEvent) => {
+    held.value = {
+      x: origin.x + next.clientX - pointer.x,
+      y: origin.y + next.clientY - pointer.y,
+    }
+  }
+  const end = () => {
+    if (held.value) dock.value = dockSelfView(held.value, width.value, viewport.value)
+    held.value = null
+    frame.removeEventListener('pointermove', move)
+    frame.removeEventListener('pointerup', end)
+    frame.removeEventListener('pointercancel', end)
+    store(DOCK_KEY, JSON.stringify(dock.value))
+  }
+  frame.addEventListener('pointermove', move)
+  frame.addEventListener('pointerup', end)
+  frame.addEventListener('pointercancel', end)
 }
 
 function beginResize(event: PointerEvent) {
@@ -84,7 +141,7 @@ function beginResize(event: PointerEvent) {
       start.width,
       next.clientX - start.x,
       next.clientY - start.y,
-      viewport.value,
+      viewport.value.width,
     )
   }
   const end = () => {
@@ -110,12 +167,12 @@ function resizeByKey(event: KeyboardEvent) {
   const step = KEY_STEPS[event.key]
   if (step === undefined) return
   event.preventDefault()
-  preferred.value = resizeSelfView(width.value, step, 0, viewport.value)
+  preferred.value = resizeSelfView(width.value, step, 0, viewport.value.width)
   save()
 }
 
 function measure() {
-  viewport.value = window.innerWidth
+  viewport.value = { width: window.innerWidth, height: window.innerHeight }
 }
 
 onMounted(() => {
@@ -124,6 +181,7 @@ onMounted(() => {
   try {
     const saved = Number(localStorage.getItem(SIZE_KEY))
     if (Number.isFinite(saved) && saved > 0) preferred.value = saved
+    dock.value = parseSelfViewDock(localStorage.getItem(DOCK_KEY))
   } catch {
     return
   }
@@ -133,6 +191,19 @@ onBeforeUnmount(() => window.removeEventListener('resize', measure))
 </script>
 
 <style scoped>
+.self-view {
+  cursor: grab;
+  touch-action: none;
+}
+
+.grabbing {
+  cursor: grabbing;
+}
+
+.glide {
+  transition: translate 0.3s var(--ease-glide);
+}
+
 .mirror {
   transform: scaleX(-1);
 }

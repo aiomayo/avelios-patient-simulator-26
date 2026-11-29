@@ -2,10 +2,14 @@ import { describe, expect, it } from 'vitest'
 import {
   CAMERA_OFF_RESULT,
   describeSnapshot,
+  dockSelfView,
   fitSelfView,
   keptSnapshotCalls,
+  moveSelfView,
   nextSpeechWindow,
+  parseSelfViewDock,
   pickSnapshotFrames,
+  placeSelfView,
   resizeSelfView,
   shouldSample,
   snapshotEncoding,
@@ -143,6 +147,47 @@ describe('resizeSelfView', () => {
   it('shrinks a saved size that no longer fits the screen', () => {
     expect(fitSelfView(500, 300)).toBe(260)
     expect(fitSelfView(150, 1400)).toBe(150)
+  })
+})
+
+describe('self view docking', () => {
+  const wide = { width: 1400, height: 900 }
+  const phone = { width: 360, height: 640 }
+
+  it('starts in the bottom left corner, above the dock on small screens', () => {
+    expect(placeSelfView(SELF_VIEW.defaultDock, 200, wide)).toEqual({ x: 32, y: 726 })
+    expect(placeSelfView(SELF_VIEW.defaultDock, 160, phone)).toEqual({ x: 20, y: 408 })
+  })
+
+  it('keeps the camera inside the screen while dragging', () => {
+    expect(moveSelfView({ x: -50, y: 2000 }, 200, wide)).toEqual({ x: 32, y: 726 })
+    expect(moveSelfView({ x: 500, y: 300 }, 200, wide)).toEqual({ x: 500, y: 300 })
+  })
+
+  it('snaps to the nearest edge and remembers where along it', () => {
+    expect(dockSelfView({ x: 600, y: 700 }, 200, wide)).toEqual({ edge: 'bottom', along: 0.5 })
+    const right = dockSelfView({ x: 1100, y: 300 }, 200, wide)
+    expect(right.edge).toBe('right')
+    expect(placeSelfView(right, 200, wide)).toEqual({ x: 1168, y: 300 })
+    expect(dockSelfView({ x: 700, y: 100 }, 200, wide).edge).toBe('top')
+    expect(dockSelfView({ x: -50, y: -50 }, 200, wide)).toEqual({ edge: 'left', along: 0 })
+  })
+
+  it('keeps its edge when the screen or the camera changes size', () => {
+    const dock = { edge: 'right', along: 0.5 } as const
+    expect(placeSelfView(dock, 200, wide)).toEqual({ x: 1168, y: 403 })
+    expect(placeSelfView(dock, 160, phone)).toEqual({ x: 180, y: 244 })
+  })
+
+  it('does not divide by zero when the camera fills the screen', () => {
+    expect(dockSelfView({ x: 0, y: 0 }, 112, { width: 200, height: 150 }).along).toBe(0)
+  })
+
+  it('falls back to the default corner for a broken saved value', () => {
+    expect(parseSelfViewDock('{"edge":"top","along":0.25}')).toEqual({ edge: 'top', along: 0.25 })
+    expect(parseSelfViewDock(null)).toEqual(SELF_VIEW.defaultDock)
+    expect(parseSelfViewDock('not json')).toEqual(SELF_VIEW.defaultDock)
+    expect(parseSelfViewDock('{"edge":"top","along":3}')).toEqual(SELF_VIEW.defaultDock)
   })
 })
 

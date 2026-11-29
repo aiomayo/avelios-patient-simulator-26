@@ -42,10 +42,11 @@ describe('buildPatientInstructions', () => {
     expect(prompt).toContain('Everything you write is read aloud')
   })
 
-  it('never contains the diagnosis or the checklist', () => {
+  it('names the diagnosis only in the rule not to tell it, and never the differentials', () => {
     for (const patientCase of PATIENT_CASES) {
       const prompt = buildPatientInstructions(patientCase)
-      expect(prompt).not.toContain(patientCase.diagnosis)
+      expect(prompt.split(patientCase.diagnosis)).toHaveLength(2)
+      expect(prompt).toContain(`You suffer from ${patientCase.diagnosis} but never tell this`)
       for (const differential of patientCase.differentials) {
         expect(prompt).not.toContain(differential)
       }

@@ -48,12 +48,6 @@
               <dt class="paper-label">Triage note</dt>
               <dd class="break-words">{{ admission.triageNote }}</dd>
             </div>
-            <div>
-              <dt class="paper-label">Known history</dt>
-              <dd class="break-words whitespace-pre-line">
-                {{ admission.chartHistory || 'No history recorded.' }}
-              </dd>
-            </div>
           </dl>
           <div v-else-if="status === 'error'" class="border-t border-(--paper-rule) pt-3">
             <p role="status">Admission notes could not be loaded.</p>
@@ -64,6 +58,19 @@
           <p v-else class="border-t border-(--paper-rule) pt-3" role="status">
             Loading admission notes…
           </p>
+
+          <section v-if="admission?.background.length" class="border-t border-(--paper-rule) pt-3">
+            <h3 class="paper-label">Background</h3>
+            <ul class="mt-1 list-disc space-y-1 pl-5">
+              <li
+                v-for="(fact, index) in admission.background"
+                :key="index"
+                class="break-words whitespace-pre-line"
+              >
+                {{ fact }}
+              </li>
+            </ul>
+          </section>
 
           <section v-if="readings.length" class="border-t border-(--paper-rule) pt-3">
             <h3 class="paper-label">Measured vitals</h3>

@@ -13,7 +13,6 @@ export const PERSONA_ERRORS: Partial<Record<PersonaField, string>> = {
   complaint: 'Enter the presenting complaint',
   quote: 'Enter how the patient puts it',
   triageNote: 'Enter a triage note',
-  chartHistory: 'Keep the known history to 1,000 characters',
   greeting: "Enter the patient's first words",
   manner: 'Describe how the patient speaks and behaves',
   facts: 'Add at least one fact',

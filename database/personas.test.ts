@@ -67,13 +67,20 @@ describe('savePersona', () => {
     expect(findPersona(database, first.id)).toEqual(first)
   })
 
-  it('stores and clears chart history independently of interview facts', () => {
-    savePersona(database, { ...first, chartHistory: 'Previous surgery documented.' })
-    expect(findPersona(database, first.id)?.chartHistory).toBe('Previous surgery documented.')
+  it('stores and clears interview visibility on individual background checklist items', () => {
+    const edited: PatientCase = {
+      ...first,
+      checklist: first.checklist.map((item) =>
+        item.id === 'meds' ? { ...item, showInInterview: true } : item,
+      ),
+    }
 
-    const { chartHistory: _chartHistory, ...withoutHistory } = first
-    savePersona(database, withoutHistory)
-    expect(findPersona(database, first.id)).toEqual(withoutHistory)
+    savePersona(database, edited)
+    expect(findPersona(database, first.id)).toEqual(edited)
+    expect(edited.checklist.find((item) => item.id === 'meds')?.showInInterview).toBe(true)
+
+    savePersona(database, first)
+    expect(findPersona(database, first.id)).toEqual(first)
   })
 })
 

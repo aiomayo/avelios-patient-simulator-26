@@ -27,7 +27,6 @@ export const personas = sqliteTable(
     complaint: text().notNull(),
     quote: text().notNull(),
     triageNote: text('triage_note').notNull(),
-    chartHistory: text('chart_history'),
     greeting: text().notNull(),
     manner: text().notNull(),
     concern: text().notNull(),
@@ -81,6 +80,7 @@ export const personaChecklistItems = sqliteTable(
     itemId: text('item_id').notNull(),
     category: text({ enum: CHECKLIST_CATEGORIES }).notNull(),
     label: text().notNull(),
+    showInInterview: integer('show_in_interview', { mode: 'boolean' }).notNull().default(false),
   },
   (table) => [
     primaryKey({ columns: [table.personaId, table.position] }),

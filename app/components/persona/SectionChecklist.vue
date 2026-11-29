@@ -9,6 +9,11 @@
       :key="category"
       :data-category="category"
       :label="CHECKLIST_CATEGORY_LABELS[category]"
+      :hint="
+        category === 'background'
+          ? 'Check an item to show it in the interview patient file.'
+          : undefined
+      "
       add-label="Add an item"
       heading
       @add="add(category)"
@@ -18,6 +23,13 @@
           v-if="item.category === category"
           v-model="item.label"
           :label="`${CHECKLIST_CATEGORY_LABELS[category]} item`"
+          :checked="item.showInInterview"
+          :check-label="
+            category === 'background'
+              ? `Show ${item.label.trim() || 'this item'} in interview`
+              : undefined
+          "
+          @update:checked="item.showInInterview = $event || undefined"
           @remove="remove(index, category)"
           @erase="remove(index, category)"
           @enter="add(category)"

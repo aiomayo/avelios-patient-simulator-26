@@ -1,5 +1,3 @@
-import { type CaseAdmission, CaseAdmissionSchema } from '~engine/schemas/case'
+import { toCaseAdmission } from '~engine/domain/case'
 
-export default defineEventHandler((event): CaseAdmission =>
-  CaseAdmissionSchema.parse(requirePersona(event)),
-)
+export default defineEventHandler((event) => toCaseAdmission(requirePersona(event)))

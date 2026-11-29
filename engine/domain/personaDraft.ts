@@ -92,7 +92,12 @@ export function checklistWithIds(
     const short = label.split(/\s+/).slice(0, PERSONA_GENERATION.checklistIdWords).join(' ')
     const id = match?.id ?? uniqueSlug(short, taken, 'item')
     taken.push(id)
-    return { id, category: item.category, label }
+    return {
+      id,
+      category: item.category,
+      label,
+      ...(match?.showInInterview && { showInInterview: true }),
+    }
   })
 }
 

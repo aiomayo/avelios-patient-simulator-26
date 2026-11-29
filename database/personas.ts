@@ -39,7 +39,6 @@ function toPersona(
     complaint: row.complaint,
     quote: row.quote,
     triageNote: row.triageNote,
-    ...(row.chartHistory && { chartHistory: row.chartHistory }),
     vitals: vitals.map(({ instrument, label, value, unit, indicated, rationale }) => ({
       instrument,
       label,
@@ -57,7 +56,12 @@ function toPersona(
     teachingPoint: row.teachingPoint,
     voice: row.voice,
     ...(vocabulary.length > 0 && { vocabulary }),
-    checklist: checklist.map(({ itemId, category, label }) => ({ id: itemId, category, label })),
+    checklist: checklist.map(({ itemId, category, label, showInInterview }) => ({
+      id: itemId,
+      category,
+      label,
+      ...(showInInterview && { showInInterview }),
+    })),
   }
 }
 
@@ -113,7 +117,6 @@ function writePersona(writer: Writer, persona: PatientCase): void {
     differentials,
     vocabulary = [],
     checklist,
-    chartHistory,
     ...fields
   } = persona
   const row = {
@@ -121,7 +124,6 @@ function writePersona(writer: Writer, persona: PatientCase): void {
     avatarModel: avatar.model,
     avatarRig: avatar.rig,
     avatarMood: avatar.mood,
-    chartHistory: chartHistory || null,
   }
   writer
     .insert(personas)
@@ -146,12 +148,13 @@ function writePersona(writer: Writer, persona: PatientCase): void {
     writer
       .insert(personaChecklistItems)
       .values(
-        checklist.map(({ id: itemId, category, label }, position) => ({
+        checklist.map(({ id: itemId, category, label, showInInterview }, position) => ({
           personaId: id,
           position,
           itemId,
           category,
           label,
+          showInInterview: category === 'background' && showInInterview === true,
         })),
       )
       .run()

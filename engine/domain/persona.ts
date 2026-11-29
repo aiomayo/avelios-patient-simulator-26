@@ -60,7 +60,6 @@ function filled(lines: readonly string[]): string[] {
 
 export function tidyCase(draft: PatientCase): PatientCase {
   const vocabulary = filled(draft.vocabulary ?? [])
-  const chartHistory = draft.chartHistory?.trim()
   const tidy: PatientCase = {
     ...draft,
     name: draft.name.trim(),
@@ -90,8 +89,6 @@ export function tidyCase(draft: PatientCase): PatientCase {
   }
   if (vocabulary.length > 0) tidy.vocabulary = vocabulary
   else delete tidy.vocabulary
-  if (chartHistory) tidy.chartHistory = chartHistory
-  else delete tidy.chartHistory
   return tidy
 }
 

@@ -1,6 +1,9 @@
 <template>
   <div class="line">
-    <span class="line-marker" aria-hidden="true" />
+    <label v-if="checkLabel" class="line-check" :title="checkLabel">
+      <input v-model="checked" class="paper-mark" type="checkbox" :aria-label="checkLabel" />
+    </label>
+    <span v-else class="line-marker" aria-hidden="true" />
     <textarea
       ref="area"
       v-model="model"
@@ -24,13 +27,15 @@
 </template>
 
 <script setup lang="ts">
-withDefaults(defineProps<{ label: string; placeholder?: string }>(), {
+withDefaults(defineProps<{ label: string; placeholder?: string; checkLabel?: string }>(), {
   placeholder: undefined,
+  checkLabel: undefined,
 })
 
 const emit = defineEmits<{ remove: []; enter: []; erase: [] }>()
 
 const model = defineModel<string>({ required: true })
+const checked = defineModel<boolean>('checked')
 
 const area = ref<HTMLTextAreaElement | null>(null)
 
@@ -56,6 +61,15 @@ function erase(event: KeyboardEvent) {
   height: 1px;
   margin-top: 1rem;
   background: var(--paper-line);
+}
+
+.line-check {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.5rem;
+  min-height: 2rem;
+  cursor: pointer;
 }
 
 .paper-blank {
@@ -88,6 +102,11 @@ function erase(event: KeyboardEvent) {
 @media (pointer: coarse) {
   .line-marker {
     margin-top: 1.25rem;
+  }
+
+  .line-check {
+    width: 2.25rem;
+    min-height: 2.5rem;
   }
 
   .line-remove {

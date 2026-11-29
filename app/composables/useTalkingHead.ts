@@ -125,6 +125,7 @@ export function useTalkingHead(host: Ref<HTMLElement | null>, source: TalkingHea
   let arrived = true
   let insets: FrameInsets = NO_INSETS
   let rig = new Map<string, FramedBone>()
+  let rest: RestPose = new Map()
   let resizing: ResizeObserver | null = null
   let movingHead = false
   let heldStance = AT_REST
@@ -272,6 +273,7 @@ export function useTalkingHead(host: Ref<HTMLElement | null>, source: TalkingHea
     const armature = head?.armature
     rig = new Map()
     if (!armature) return
+    rest = restPose(armature)
     for (const name of FRAMED_BONES) {
       const bone = armature.getObjectByName(name)
       if (bone) rig.set(name, bone)
@@ -337,6 +339,7 @@ export function useTalkingHead(host: Ref<HTMLElement | null>, source: TalkingHea
         limbs,
         (name) => armature?.getObjectByName(name),
         head.poseTemplates.straight?.props ?? {},
+        rest,
       ),
     }
   }

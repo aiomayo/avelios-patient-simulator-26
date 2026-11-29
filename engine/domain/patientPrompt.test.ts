@@ -19,19 +19,24 @@ describe('buildPatientInstructions', () => {
     }
   })
 
-  it('states proactive, asked-only and avoidance disclosure rules', () => {
-    const patientCase = {
-      ...PATIENT_CASES[0]!,
+  it('pairs every fact with the disclosure rule for its transparency', () => {
+    const [first] = PATIENT_CASES
+    if (!first) throw new Error('no cases')
+    const prompt = buildPatientInstructions({
+      ...first,
       facts: [
-        { text: 'You share this immediately', transparency: 1 },
-        { text: 'You share this only when asked', transparency: 0.5 },
-        { text: 'You avoid this even when directly asked', transparency: 0 },
+        { text: 'You share this immediately.', transparency: 1 },
+        { text: 'You share this only when asked.', transparency: 0.5 },
+        { text: 'You avoid this.', transparency: 0 },
       ],
-    }
-    const prompt = buildPatientInstructions(patientCase)
-    expect(prompt).toContain('May be shared proactively')
-    expect(prompt).toContain('Share only when asked')
-    expect(prompt).toContain('Avoid the subject')
+    })
+    expect(prompt).toContain(
+      '- You share this immediately. [transparency 1.00: May be shared proactively.]',
+    )
+    expect(prompt).toContain(
+      '- You share this only when asked. [transparency 0.50: Share only when asked.]',
+    )
+    expect(prompt).toContain('- You avoid this. [transparency 0.00: Avoid the subject;')
     expect(prompt).toContain('facts below 1 are never shared proactively')
   })
 

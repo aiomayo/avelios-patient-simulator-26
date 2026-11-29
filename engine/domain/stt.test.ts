@@ -29,7 +29,10 @@ describe('buildSttVocabulary', () => {
   it('covers every drug named in the facts of each case', () => {
     for (const patientCase of PATIENT_CASES) {
       const terms = buildSttVocabulary(patientCase).map((term) => term.toLowerCase())
-      const facts = patientCase.facts.map((fact) => fact.text).join(' ').toLowerCase()
+      const facts = patientCase.facts
+        .map((fact) => fact.text)
+        .join(' ')
+        .toLowerCase()
       for (const drug of COMMON_VOCABULARY) {
         if (facts.includes(drug)) expect(terms).toContain(drug)
       }

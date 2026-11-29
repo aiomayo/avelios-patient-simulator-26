@@ -1,7 +1,13 @@
 import { z } from 'zod'
 import { EDITABLE_FIELDS, PATIENT_VOICE_IDS, PERSONA_GENERATION } from '../config/personaDraft'
 import { AvatarMoodSchema, AvatarRigSchema } from './avatar'
-import { CASE_DIFFICULTIES, ChecklistCategorySchema, PATIENT_SEXES, type PatientCase } from './case'
+import {
+  CASE_DIFFICULTIES,
+  ChecklistCategorySchema,
+  PATIENT_SEXES,
+  type PatientCase,
+  TransparencySchema,
+} from './case'
 import { INSTRUMENT_IDS, InstrumentIdSchema } from './instrument'
 import { MEDICATION_LIMITS } from '../config/medications'
 import { MedicationIdSchema, MedicationRoleSchema } from './medication'
@@ -20,6 +26,15 @@ export const GeneratedVitalSchema = z.object({
   rationale: z
     .string()
     .describe('One sentence on why this reading matters for this patient, or why it does not'),
+})
+
+export const GeneratedFactSchema = z.object({
+  text: z.string().describe('One fact, written to the patient as "you"'),
+  transparency: z
+    .number()
+    .describe(
+      'From 0 to 1: 1 when the patient brings it up unprompted, 0 when they avoid it even when asked directly, and in between when they share it only when asked',
+    ),
 })
 
 export const GeneratedPersonaSchema = z.object({
@@ -51,7 +66,7 @@ export const GeneratedPersonaSchema = z.object({
       'How the patient speaks and behaves, written to the patient as "you": how talkative and friendly, how much pain shows, whether they play symptoms down or up, and what they bring up unprompted',
     ),
   facts: z
-    .array(z.object({ text: z.string(), transparency: z.number().min(0).max(1) }))
+    .array(GeneratedFactSchema)
     .describe(
       'What the patient knows about their illness and life, one fact per line, written to the patient as "you". A fact the patient holds back says when it comes out.',
     ),
@@ -110,6 +125,9 @@ export const PersonaPlanSchema = z.object({
 
 const DraftText = z.string().max(8000)
 const DraftList = z.array(DraftText).max(100)
+const DraftFactList = z
+  .array(z.object({ text: DraftText, transparency: TransparencySchema }))
+  .max(100)
 
 export const PersonaDraftSchema = z.object({
   id: z.string().max(200),
@@ -138,7 +156,7 @@ export const PersonaDraftSchema = z.object({
     .max(INSTRUMENT_IDS.length),
   greeting: DraftText,
   manner: DraftText,
-  facts: z.array(z.object({ text: DraftText, transparency: z.number().min(0).max(1) })).max(100),
+  facts: DraftFactList,
   concern: DraftText,
   diagnosis: DraftText,
   differentials: DraftList,

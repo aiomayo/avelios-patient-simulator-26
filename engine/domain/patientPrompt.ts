@@ -4,6 +4,13 @@ import { speechRule } from '../config/voice'
 import type { AvatarBody } from '../schemas/avatar'
 import type { PatientCase } from '../schemas/case'
 import { describeInitialBody } from './avatar'
+import { type FactDisclosure, factDisclosure } from './fact'
+
+const DISCLOSURE_RULES: Record<FactDisclosure, string> = {
+  volunteered: 'May be shared proactively.',
+  asked: 'Share only when asked.',
+  avoided: 'Avoid the subject; only disclose if directly asked and resist when possible.',
+}
 
 export function buildPatientInstructions(
   patientCase: PatientCase,
@@ -11,14 +18,10 @@ export function buildPatientInstructions(
 ): string {
   const { name, age, occupation, setting } = patientCase
   const facts = patientCase.facts
-    .map((fact) => {
-      const disclosure = fact.transparency >= 1
-        ? 'May be shared proactively.'
-        : fact.transparency === 0
-          ? 'Avoid the subject; only disclose if directly asked and resist when possible.'
-          : `Share only when asked. Transparency: ${fact.transparency.toFixed(2)}.`
-      return `- ${fact.text} [transparency ${fact.transparency.toFixed(2)}: ${disclosure}]`
-    })
+    .map(
+      ({ text, transparency }) =>
+        `- ${text} [transparency ${transparency.toFixed(2)}: ${DISCLOSURE_RULES[factDisclosure(transparency)]}]`,
+    )
     .join('\n')
 
   return [

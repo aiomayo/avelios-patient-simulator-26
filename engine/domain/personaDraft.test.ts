@@ -105,6 +105,14 @@ describe('toPatientCase', () => {
     expect(patient.facts).toEqual([{ text: 'You have coughed for two weeks.', transparency: 0.5 }])
   })
 
+  it('clamps a generated transparency into the unit range', () => {
+    const patient = toPatientCase(
+      generated({ facts: [{ text: 'You have coughed for two weeks.', transparency: 1.3 }] }),
+      { id: 'anna', avatar: { model: 'sara.glb', rig: 'mpfb', mood: 'neutral' } },
+    )
+    expect(patient.facts).toEqual([{ text: 'You have coughed for two weeks.', transparency: 1 }])
+  })
+
   it('fills vitals in instrument order with the template labels and units', () => {
     const patient = toPatientCase(generated(), {
       id: 'anna',

@@ -185,19 +185,19 @@ export const PATIENT_CASES: PatientCase[] = [
     ],
     difficulty: 'advanced',
     minutes: 8,
-    greeting: 'Hi, doctor. Honestly, I think I am fine.',
+    greeting: 'Good morning doctor, I don\'t feel well.',
     manner:
       'Fairly friendly and you talk a normal amount. You are in mild pain but strongly play everything down and think you are fine. You bring up the dizziness yourself.',
     facts: [
       { text: 'You feel dizzy.', transparency: 1 },
       { text: 'Your head hurts.', transparency: 0.9 },
       {
-        text: 'You had a crash on your bicycle.',
-        transparency: 0.8,
+        text: 'You feel dizzy since you had a crash on your bicycle.',
+        transparency: 0.9,
       },
       {
         text: 'You fell onto your head in the crash and were not wearing a helmet',
-        transparency: 0,
+        transparency: 0.2,
       },
       { text: 'You have no other illnesses and take no regular medicine.', transparency: 0.5 },
     ],

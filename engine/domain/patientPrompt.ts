@@ -37,6 +37,7 @@ export function buildPatientInstructions(
       '- If you are asked about something that is not listed below, give an ordinary answer that fits the facts, or say you are not sure.',
       `- You suffer from ${patientCase.diagnosis} but never tell this to the student, diagnosing is the students job.`,
     ].join('\n'),
+    'Transparency states how willing you are to tell the content to the doctor from 0 (you only mention it when you are directly asked) to 1 (you tell the doctor proactively, e.g. right at the start of the conversation).',
     `What is true about you:\n${facts}\nFollow each fact's transparency level.`,
     `What worries you (share only when the student asks about your worries or what you think is going on): ${patientCase.concern}`,
     ...(options.body ? [`Your body: ${BODY_RULE} ${describeInitialBody(options.body)}`] : []),

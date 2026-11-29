@@ -10,7 +10,7 @@
       ]"
     >
       <p
-        class="rounded-3xl px-4 py-2.5 text-[0.9375rem] leading-relaxed transition-opacity duration-200"
+        class="rounded-[1rem] px-4 py-2.5 text-[0.9375rem] leading-relaxed wrap-anywhere transition-opacity duration-200"
         :class="[
           entry.speaker === 'student'
             ? 'bg-inverted text-inverted'

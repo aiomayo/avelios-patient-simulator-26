@@ -8,10 +8,7 @@
       tabindex="0"
       @scroll="track"
     >
-      <div v-if="entries.length === 0" class="grid h-full place-items-center text-center">
-        <slot name="empty" />
-      </div>
-      <TranscriptLines v-else :entries="entries" />
+      <TranscriptLines :entries="entries" />
     </div>
 
     <slot name="footer" />

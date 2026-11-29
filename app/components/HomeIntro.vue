@@ -51,7 +51,6 @@ const playing = ref(false)
 const leaving = ref(false)
 const soundBlocked = ref(false)
 let musicPlaying = false
-let previewRequested = false
 let run = 0
 let imageTimeout: ReturnType<typeof setTimeout> | undefined
 let exitTimeout: ReturnType<typeof setTimeout> | undefined
@@ -87,17 +86,6 @@ function stopMusic() {
   const track = music.value
   track?.pause()
   if (track && track.currentTime > 0) track.currentTime = 0
-}
-
-function previewMusic() {
-  if (dialog.value?.open || previewRequested) return
-  previewRequested = true
-  void music.value?.play().catch(() => {})
-}
-
-function stopPreviewMusic() {
-  previewRequested = false
-  if (!dialog.value?.open) stopMusic()
 }
 
 function reset() {
@@ -147,7 +135,6 @@ onMounted(() => {
 })
 
 onBeforeUnmount(reset)
-defineExpose({ start, previewMusic, stopPreviewMusic })
 </script>
 
 <style scoped>

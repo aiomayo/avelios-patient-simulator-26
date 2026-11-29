@@ -1,15 +1,15 @@
 <template>
   <div class="mx-auto max-w-5xl px-5 pt-32 pb-16 sm:px-8 sm:pt-40">
-    <HomeIntro ref="intro" :start-on-mount="!introFinished" @finish="introFinished = true" />
+    <HomeIntro :start-on-mount="!introFinished" @finish="introFinished = true" />
+    <HomeCase ref="caseBox" />
 
     <button
       type="button"
       class="home-disc focus-ring"
-      aria-label="Replay intro"
+      aria-label="Open game case"
       @pointerenter="turnDisc"
       @pointerleave="turnDisc"
-      @pointermove="previewDisc"
-      @click="intro?.start()"
+      @click="openCase"
     >
       <img ref="disc" src="/intro-disc.webp" width="850" height="850" alt="" />
     </button>
@@ -56,20 +56,15 @@
 import { APP_NAME } from '~shared/constants'
 
 const introFinished = useState('home-intro-finished', () => false)
-const intro = useTemplateRef('intro')
+const caseBox = useTemplateRef('caseBox')
 const { data: cases, error, refresh } = await useFetch('/api/cases')
 const disc = useTemplateRef<HTMLImageElement>('disc')
 let discAnimation: Animation | undefined
-
-function previewDisc(event: PointerEvent) {
-  if (event.pointerType !== 'touch') intro.value?.previewMusic()
-}
 
 function turnDisc(event: PointerEvent) {
   const image = disc.value
   if (!image || event.pointerType === 'touch') return
   const spinning = event.type === 'pointerenter'
-  if (!spinning) intro.value?.stopPreviewMusic()
   if (!window.matchMedia('(hover: hover) and (prefers-reduced-motion: no-preference)').matches) {
     discAnimation?.cancel()
     return
@@ -85,6 +80,10 @@ function turnDisc(event: PointerEvent) {
       ? { duration: 9000, iterations: Infinity }
       : { duration: 450, easing: style.getPropertyValue('--ease-glide').trim() },
   )
+}
+
+function openCase() {
+  caseBox.value?.open()
 }
 
 onBeforeUnmount(() => discAnimation?.cancel())

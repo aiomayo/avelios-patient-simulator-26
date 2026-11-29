@@ -1,5 +1,6 @@
 export const VOICE_SAMPLE = {
   dir: '.data/voices',
+  bundledDir: 'public/voice-samples',
   extension: '.wav',
   sampleRate: 24000,
   minSeconds: 5,

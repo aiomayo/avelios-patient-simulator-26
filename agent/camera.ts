@@ -16,9 +16,11 @@ import {
 import sharp from 'sharp'
 import {
   CAMERA_DEFAULTS,
+  type SnapshotEncoding,
   type SpeechWindow,
   pickSnapshotFrames,
   shouldSample,
+  snapshotEncoding,
   trimFrames,
 } from '~engine'
 
@@ -31,6 +33,7 @@ interface Sample {
 export interface Snapshot {
   at: number
   jpeg: string
+  width: number
 }
 
 export interface CameraFeed {
@@ -45,16 +48,16 @@ const ROTATION_DEGREES: Record<VideoRotation, number> = {
   [VideoRotation.VIDEO_ROTATION_270]: 270,
 }
 
-async function encode({ frame, rotation }: Sample): Promise<string> {
+async function encode({ frame, rotation }: Sample, encoding: SnapshotEncoding) {
   const rgba = frame.convert(VideoBufferType.RGBA)
-  const jpeg = await sharp(rgba.data, {
+  const { data, info } = await sharp(rgba.data, {
     raw: { width: rgba.width, height: rgba.height, channels: 4 },
   })
     .rotate(ROTATION_DEGREES[rotation])
-    .resize({ width: CAMERA_DEFAULTS.maxWidth, withoutEnlargement: true })
-    .jpeg({ quality: CAMERA_DEFAULTS.jpegQuality })
-    .toBuffer()
-  return jpeg.toString('base64')
+    .resize({ width: encoding.width, withoutEnlargement: true })
+    .jpeg({ quality: encoding.quality })
+    .toBuffer({ resolveWithObject: true })
+  return { jpeg: data.toString('base64'), width: info.width }
 }
 
 export function createCameraFeed(room: Room, identity: string): CameraFeed {
@@ -129,7 +132,12 @@ export function createCameraFeed(room: Room, identity: string): CameraFeed {
         maxPhotos: CAMERA_DEFAULTS.maxPhotos,
         freshMs: CAMERA_DEFAULTS.freshMs,
       })
-      return Promise.all(picks.map(async (pick) => ({ at: pick.at, jpeg: await encode(pick) })))
+      return Promise.all(
+        picks.map(async (pick, index) => ({
+          at: pick.at,
+          ...(await encode(pick, snapshotEncoding(index, picks.length))),
+        })),
+      )
     },
     close() {
       room

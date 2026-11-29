@@ -390,6 +390,34 @@ describe('describeBodyCommand', () => {
       }),
     ).toEqual(['both arms 90°, palm down', 'right leg 45° side, bend 30°', '10 s'])
   })
+
+  it('lists the fine controls of a copied pose', () => {
+    expect(
+      describeBodyCommand({
+        head_angle: { tilt: 15 },
+        torso: { lean: 0 },
+        limbs: [
+          {
+            limb: 'right_arm',
+            raise: 90,
+            heading: 90,
+            bend: 90,
+            rotation: 90,
+            shrug: 30,
+            wrist: 20,
+            fingers: { index: 0, middle: 0, ring: 100 },
+            spread: 60,
+          },
+        ],
+        hold: true,
+      }),
+    ).toEqual([
+      'head angle tilt 15°',
+      'torso lean 0°',
+      'right arm 90° heading 90°, bend 90°, rotation 90°, shrug 30, wrist 20°, fingers index 0 middle 0 ring 100, spread 60',
+      'held',
+    ])
+  })
 })
 
 describe('describeMoveOutcome', () => {
@@ -405,6 +433,17 @@ describe('describeMoveOutcome', () => {
       0,
     ).move
     expect(describeMoveOutcome(body, moment)).toBe('Holds mood happy, face smile, hands show')
+  })
+
+  it('names a held head angle and lean', () => {
+    const { body, moment } = moveBody(
+      startBody('neutral'),
+      { head_angle: { turn: 20 }, torso: { lean: 10 }, hold: true },
+      0,
+    ).move
+    expect(describeMoveOutcome(body, moment)).toBe(
+      'Holds mood neutral, head turned 20° to your left, upper body leaning 10° forward',
+    )
   })
 
   it('names limb poses, timed or held', () => {

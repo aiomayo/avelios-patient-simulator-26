@@ -88,6 +88,7 @@
           <li v-for="look in looks" :key="look.index" class="flex items-baseline gap-1.5 text-sm">
             <span class="numeric w-7 shrink-0 text-muted">#{{ look.index }}</span>
             <span class="chip">{{ look.photos ? `${look.photos} photos` : 'camera off' }}</span>
+            <span v-if="look.width" class="chip numeric">{{ look.width }} px</span>
             <span class="leading-snug" :class="{ 'text-muted': !look.reason }">
               {{ look.reason || 'No reason given' }}
             </span>
@@ -245,6 +246,7 @@ import {
   type DebugSegment,
 } from '~engine/domain/debug'
 import { describeLimbs } from '~engine/domain/limbs'
+import { describePosture } from '~engine/domain/posture'
 import type { AvatarBody } from '~engine/schemas/avatar'
 import { DEBUG_IDLE_MOTIONS, type DebugStage, type DebugTurn } from '~engine/schemas/debug'
 
@@ -298,7 +300,7 @@ const sessionRows = computed(() => {
 
 const persona = computed(() => debug.state.persona)
 
-function bodyValue(body: AvatarBody, part: Exclude<keyof AvatarBody, 'limbs'>) {
+function bodyValue(body: AvatarBody, part: 'mood' | 'face' | 'eyes' | 'gaze' | 'hands') {
   return body[part].replaceAll('_', ' ')
 }
 
@@ -316,6 +318,7 @@ const bodyRows = computed(() => {
   for (const part of ['mood', 'face', 'eyes', 'gaze', 'hands'] as const) {
     rows.push({ label: part[0]!.toUpperCase() + part.slice(1), value: bodyValue(body, part) })
   }
+  rows.push({ label: 'Posture', value: describePosture(body).join('; ') || 'straight' })
   rows.push({ label: 'Limbs', value: describeLimbs(body.limbs).join('; ') || 'at rest' })
   if (shot) {
     rows.push({ label: 'Camera', value: DEBUG_FRAMES[shot.frame] })

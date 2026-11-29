@@ -1,14 +1,17 @@
 import type { TalkingHeadAvatar } from '@met4citizen/talkinghead'
-import type {
-  Avatar,
-  AvatarFace,
-  AvatarGaze,
-  AvatarHands,
-  AvatarHeadMove,
-  AvatarRig,
-  LimbHand,
+import {
+  FINGER_NAMES,
+  type Avatar,
+  type AvatarFace,
+  type AvatarGaze,
+  type AvatarHands,
+  type AvatarHeadMove,
+  type AvatarRig,
+  type FingerName,
+  type LimbHand,
 } from '~engine/schemas/avatar'
 import type { CaseSummary } from '~engine/schemas/case'
+import type { HandCurls } from '~engine/domain/limbs'
 
 type RigPreset = Pick<TalkingHeadAvatar, 'retarget' | 'baseline'>
 
@@ -262,6 +265,50 @@ export const HAND_SHAPES: Record<LimbHand, GestureTemplate> = {
   fist: { ...CURLED_FINGERS, ...TUCKED_THUMB },
   point: { ...POINTING_FINGERS, ...TUCKED_THUMB },
   thumbs_up: { ...CURLED_FINGERS, ...RAISED_THUMB },
+}
+
+const SPREAD_RADIANS: Record<Exclude<FingerName, 'thumb'>, number> = {
+  index: 0.25,
+  middle: 0,
+  ring: -0.2,
+  pinky: -0.4,
+}
+
+function angle(value: Rotation | undefined): number {
+  if (value === undefined) return 0
+  return Array.isArray(value) ? (value[0] ?? 0) : value
+}
+
+function blend(
+  from: GestureTemplate,
+  to: GestureTemplate,
+  key: string,
+  share: number,
+  spread = 0,
+): GestureTemplate[string] {
+  const a = from[key]
+  const b = to[key]
+  const mix = (axis: 'x' | 'y' | 'z') =>
+    angle(a?.[axis]) + (angle(b?.[axis]) - angle(a?.[axis])) * share
+  return { x: mix('x'), y: mix('y'), z: mix('z') + spread }
+}
+
+export function fingerTemplate({ curls, spread, thumbUp }: HandCurls): GestureTemplate {
+  const template: GestureTemplate = {}
+  for (const finger of FINGER_NAMES) {
+    const name = finger.charAt(0).toUpperCase() + finger.slice(1)
+    const share = curls[finger] / 100
+    for (const joint of [1, 2, 3]) {
+      const key = `LeftHand${name}${joint}.rotation`
+      if (finger === 'thumb') {
+        template[key] = thumbUp ? RAISED_THUMB[key]! : blend(OPEN_HAND, TUCKED_THUMB, key, share)
+      } else {
+        const splay = joint === 1 ? SPREAD_RADIANS[finger] * (spread / 100) : 0
+        template[key] = blend(OPEN_HAND, CURLED_FINGERS, key, share, splay)
+      }
+    }
+  }
+  return template
 }
 
 function raisedHand(foreArm: { y: number }, hand: { z: number }): GestureTemplate {

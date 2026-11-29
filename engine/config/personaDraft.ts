@@ -15,10 +15,14 @@ export interface StockAvatar {
 
 export const STOCK_AVATARS: Record<PatientCase['sex'], readonly [StockAvatar, ...StockAvatar[]]> = {
   female: [
-    { model: 'mpfb.glb', rig: 'mpfb' },
-    { model: 'avaturn.glb', rig: 'avaturn' },
+    { model: 'sara.glb', rig: 'mpfb' },
+    { model: 'gertrud.glb', rig: 'mpfb' },
   ],
-  male: [{ model: 'avatarsdk.glb', rig: 'avatarsdk' }],
+  male: [
+    { model: 'avatarsdk.glb', rig: 'avatarsdk' },
+    { model: 'steffan.glb', rig: 'mpfb' },
+    { model: 'juergen.glb', rig: 'mpfb' },
+  ],
 }
 
 export const PERSONA_GENERATION = {

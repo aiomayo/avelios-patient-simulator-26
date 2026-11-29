@@ -114,7 +114,7 @@ export const PATIENT_CASES: PatientCase[] = [
     ],
     voice: 'bf_emma',
     vocabulary: ['myocardial infarction', 'blood pressure', 'angina'],
-    avatar: { model: 'mpfb.glb', rig: 'mpfb', mood: 'fear' },
+    avatar: { model: 'gertrud.glb', rig: 'mpfb', mood: 'fear' },
     checklist: [
       { id: 'intro', category: 'rapport', label: 'Introduces themselves and their role' },
       { id: 'open', category: 'rapport', label: 'Starts with an open question' },
@@ -323,7 +323,7 @@ export const PATIENT_CASES: PatientCase[] = [
     ],
     voice: 'am_adam',
     vocabulary: ['Corona', 'diarrhoea', 'influenza', 'sick note'],
-    avatar: { model: 'avatarsdk.glb', rig: 'avatarsdk', mood: 'angry' },
+    avatar: { model: 'steffan.glb', rig: 'mpfb', mood: 'angry' },
     checklist: [
       { id: 'intro', category: 'rapport', label: 'Introduces themselves and their role' },
       { id: 'open', category: 'rapport', label: 'Starts with an open question' },
@@ -427,7 +427,7 @@ export const PATIENT_CASES: PatientCase[] = [
     ],
     voice: 'af_sky',
     vocabulary: ['Bundesjugendspiele', 'sunstroke', 'dizzy'],
-    avatar: { model: 'avaturn.glb', rig: 'avaturn', mood: 'sad' },
+    avatar: { model: 'sara.glb', rig: 'mpfb', mood: 'sad' },
     checklist: [
       { id: 'intro', category: 'rapport', label: 'Introduces themselves and their role' },
       { id: 'open', category: 'rapport', label: 'Starts with an open question' },
@@ -640,7 +640,7 @@ export const PATIENT_CASES: PatientCase[] = [
     ],
     voice: 'bm_george',
     vocabulary: ['stroke', 'numb', 'slurred'],
-    avatar: { model: 'avatarsdk.glb', rig: 'avatarsdk', mood: 'neutral' },
+    avatar: { model: 'juergen.glb', rig: 'mpfb', mood: 'neutral' },
     checklist: [
       { id: 'intro', category: 'rapport', label: 'Introduces themselves and their role' },
       { id: 'open', category: 'rapport', label: 'Starts with an open question' },
@@ -859,7 +859,8 @@ export const PATIENT_CASES: PatientCase[] = [
       'Phalen',
       'splint',
     ],
-    avatar: { model: 'avatarsdk.glb', rig: 'avatarsdk', mood: 'happy' },
+    avatar: { model: 'spongebob.glb', rig: 'mpfb', mood: 'happy' },
+    voiceSample: 'spongebob.wav',
     checklist: [
       { id: 'intro', category: 'rapport', label: 'Introduces themselves and their role' },
       { id: 'open', category: 'rapport', label: 'Starts with an open question' },

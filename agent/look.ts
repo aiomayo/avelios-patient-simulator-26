@@ -92,7 +92,8 @@ export function createLookTool(options: {
             ?.sendText(String(now), { topic: SNAPSHOT_TOPIC })
             .catch((error: unknown) => log().warn({ error }, 'snapshot notice not sent'))
         }
-        publishDebug({ kind: 'look', reason, photos: shots.length })
+        const width = shots.at(-1)?.width
+        publishDebug({ kind: 'look', reason, photos: shots.length, ...(width ? { width } : {}) })
         return new llm.ToolResult(describeSnapshot(shots, window, now), { replyRequired: true })
       },
     }),

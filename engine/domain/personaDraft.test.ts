@@ -95,17 +95,17 @@ describe('toPatientCase', () => {
   it('builds a case that passes the schema', () => {
     const patient = toPatientCase(generated(), {
       id: 'anna',
-      avatar: { model: 'mpfb.glb', rig: 'mpfb', mood: 'neutral' },
+      avatar: { model: 'sara.glb', rig: 'mpfb', mood: 'neutral' },
     })
     expect(PatientCaseSchema.safeParse(patient).success).toBe(true)
-    expect(patient.avatar).toEqual({ model: 'mpfb.glb', rig: 'mpfb', mood: 'sad' })
+    expect(patient.avatar).toEqual({ model: 'sara.glb', rig: 'mpfb', mood: 'sad' })
     expect(patient.facts).toEqual(['You have coughed for two weeks.'])
   })
 
   it('fills vitals in instrument order with the template labels and units', () => {
     const patient = toPatientCase(generated(), {
       id: 'anna',
-      avatar: { model: 'mpfb.glb', rig: 'mpfb', mood: 'neutral' },
+      avatar: { model: 'sara.glb', rig: 'mpfb', mood: 'neutral' },
     })
     expect(patient.vitals.map((vital) => vital.instrument)).toEqual([...INSTRUMENT_IDS])
     expect(patient.vitals[1]).toMatchObject({ label: 'BP', unit: 'mmHg', value: '120/80' })
@@ -114,7 +114,7 @@ describe('toPatientCase', () => {
   it('gives checklist items short unique ids', () => {
     const patient = toPatientCase(generated(), {
       id: 'anna',
-      avatar: { model: 'mpfb.glb', rig: 'mpfb', mood: 'neutral' },
+      avatar: { model: 'sara.glb', rig: 'mpfb', mood: 'neutral' },
     })
     expect(patient.checklist.map((item) => item.id)).toEqual([
       'introduces-themselves-and',
@@ -142,14 +142,15 @@ describe('voiceFor', () => {
 
 describe('stockAvatar', () => {
   it('rotates through the stock models for a sex', () => {
-    expect(stockAvatar('female', 0).model).toBe('mpfb.glb')
-    expect(stockAvatar('female', 1).model).toBe('avaturn.glb')
-    expect(stockAvatar('female', 2).model).toBe('mpfb.glb')
-    expect(stockAvatar('male', 5)).toEqual({ model: 'avatarsdk.glb', rig: 'avatarsdk' })
+    expect(stockAvatar('female', 0).model).toBe('sara.glb')
+    expect(stockAvatar('female', 1).model).toBe('gertrud.glb')
+    expect(stockAvatar('female', 2).model).toBe('sara.glb')
+    expect(stockAvatar('male', 4)).toEqual({ model: 'steffan.glb', rig: 'mpfb' })
   })
 
   it('tells stock models from uploaded ones', () => {
-    expect(isStockAvatar('avaturn.glb')).toBe(true)
+    expect(isStockAvatar('juergen.glb')).toBe(true)
+    expect(isStockAvatar('avaturn.glb')).toBe(false)
     expect(isStockAvatar('anna-1234.glb')).toBe(false)
   })
 })
@@ -310,8 +311,8 @@ describe('newPersonas', () => {
       'max-weber',
     ])
     expect(personas.map((persona) => persona.avatar.model)).toEqual([
-      'mpfb.glb',
-      'avaturn.glb',
+      'sara.glb',
+      'gertrud.glb',
       'avatarsdk.glb',
     ])
     for (const persona of personas) expect(PatientCaseSchema.safeParse(persona).success).toBe(true)

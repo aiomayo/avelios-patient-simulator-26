@@ -286,7 +286,7 @@ export function useInterviewRoom(): InterviewDriver {
     try {
       const { Track, VideoPresets } = await load()
       await current.localParticipant.setCameraEnabled(on, {
-        resolution: VideoPresets.h540.resolution,
+        resolution: VideoPresets.h720.resolution,
       })
       if (room !== current) return
       const camera = current.localParticipant.getTrackPublication(Track.Source.Camera)

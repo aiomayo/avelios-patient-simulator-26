@@ -1,4 +1,6 @@
-import { SELF_VIEW } from '../config/camera'
+import { CAMERA_DEFAULTS, SELF_VIEW } from '../config/camera'
+import { SelfViewDockSchema, type SelfViewDock, type SelfViewEdge } from '../schemas/camera'
+import type { Point } from './avatar'
 import { clamp } from './clamp'
 
 export interface Timed {
@@ -13,6 +15,11 @@ export interface SpeechWindow {
 export interface SnapshotLimits {
   maxPhotos: number
   freshMs: number
+}
+
+export interface SnapshotEncoding {
+  width: number
+  quality: number
 }
 
 const JUST_NOW_MS = 750
@@ -68,6 +75,12 @@ export function pickSnapshotFrames<T extends Timed>(
   return picked.sort((a, b) => a.at - b.at)
 }
 
+export function snapshotEncoding(index: number, count: number): SnapshotEncoding {
+  return index === count - 1
+    ? { width: CAMERA_DEFAULTS.detailWidth, quality: CAMERA_DEFAULTS.detailQuality }
+    : { width: CAMERA_DEFAULTS.maxWidth, quality: CAMERA_DEFAULTS.jpegQuality }
+}
+
 function spokeAt(at: number, speech: SpeechWindow | null, now: number): boolean {
   return speech !== null && at >= speech.start && at <= (speech.end ?? now)
 }
@@ -115,4 +128,83 @@ export function resizeSelfView(
   const byX = dx
   const byY = -dy * SELF_VIEW.aspect
   return fitSelfView(width + (Math.abs(byX) >= Math.abs(byY) ? byX : byY), viewportWidth)
+}
+
+export interface Viewport {
+  width: number
+  height: number
+}
+
+interface Bounds {
+  minX: number
+  maxX: number
+  minY: number
+  maxY: number
+}
+
+export function selfViewHeight(width: number): number {
+  return width / SELF_VIEW.aspect
+}
+
+function selfViewBounds(width: number, viewport: Viewport): Bounds {
+  const { insets } = SELF_VIEW
+  const side = viewport.width >= SELF_VIEW.wideSideFrom ? insets.wideSide : insets.side
+  const bottom = viewport.width >= SELF_VIEW.wideBottomFrom ? insets.wideBottom : insets.bottom
+  return {
+    minX: side,
+    maxX: Math.max(side, viewport.width - side - width),
+    minY: insets.top,
+    maxY: Math.max(insets.top, viewport.height - bottom - selfViewHeight(width)),
+  }
+}
+
+export function moveSelfView(point: Point, width: number, viewport: Viewport): Point {
+  const bounds = selfViewBounds(width, viewport)
+  return {
+    x: Math.round(clamp(point.x, { min: bounds.minX, max: bounds.maxX })),
+    y: Math.round(clamp(point.y, { min: bounds.minY, max: bounds.maxY })),
+  }
+}
+
+export function placeSelfView(dock: SelfViewDock, width: number, viewport: Viewport): Point {
+  const bounds = selfViewBounds(width, viewport)
+  const x = bounds.minX + dock.along * (bounds.maxX - bounds.minX)
+  const y = bounds.minY + dock.along * (bounds.maxY - bounds.minY)
+  const corner: Record<SelfViewEdge, Point> = {
+    left: { x: bounds.minX, y },
+    right: { x: bounds.maxX, y },
+    top: { x, y: bounds.minY },
+    bottom: { x, y: bounds.maxY },
+  }
+  return { x: Math.round(corner[dock.edge].x), y: Math.round(corner[dock.edge].y) }
+}
+
+function share(value: number, min: number, max: number): number {
+  return max > min ? (value - min) / (max - min) : 0
+}
+
+export function dockSelfView(point: Point, width: number, viewport: Viewport): SelfViewDock {
+  const bounds = selfViewBounds(width, viewport)
+  const { x, y } = moveSelfView(point, width, viewport)
+  const gaps: [SelfViewEdge, number][] = [
+    ['bottom', bounds.maxY - y],
+    ['left', x - bounds.minX],
+    ['right', bounds.maxX - x],
+    ['top', y - bounds.minY],
+  ]
+  const [edge] = gaps.reduce((best, gap) => (gap[1] < best[1] ? gap : best))
+  const along =
+    edge === 'left' || edge === 'right'
+      ? share(y, bounds.minY, bounds.maxY)
+      : share(x, bounds.minX, bounds.maxX)
+  return { edge, along: clamp(along) }
+}
+
+export function parseSelfViewDock(raw: string | null): SelfViewDock {
+  try {
+    const parsed = SelfViewDockSchema.safeParse(JSON.parse(raw ?? ''))
+    return parsed.success ? parsed.data : SELF_VIEW.defaultDock
+  } catch {
+    return SELF_VIEW.defaultDock
+  }
 }

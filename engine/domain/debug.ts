@@ -4,11 +4,18 @@ import {
   DEBUG_MAX_MOVES,
   DEBUG_MAX_TURNS,
 } from '../config/debug'
-import type { AvatarBody, BodyCommand, BodyMoment, LimbCommand } from '../schemas/avatar'
+import {
+  FINGER_NAMES,
+  type AvatarBody,
+  type BodyCommand,
+  type BodyMoment,
+  type LimbCommand,
+} from '../schemas/avatar'
 import type { PatientCase } from '../schemas/case'
 import {
   DEBUG_IDLE_MOTIONS,
   type DebugIdleMotion,
+  type DebugLook,
   type DebugMessage,
   type DebugMetric,
   type DebugPersona,
@@ -18,6 +25,7 @@ import {
   type DebugTurn,
 } from '../schemas/debug'
 import { describeLimbs } from './limbs'
+import { describePosture } from './posture'
 import type { VoiceConfig } from './voice'
 
 export type DebugSegmentKey = 'turnEnd' | 'llm' | 'tts'
@@ -177,7 +185,8 @@ export function applyDebugMessage(state: DebugState, message: DebugMessage): Deb
 
   if (message.kind === 'look') {
     const index = state.lookCount + 1
-    const look = { index, reason: message.reason.trim(), photos: message.photos }
+    const look: DebugLook = { index, reason: message.reason.trim(), photos: message.photos }
+    if (message.width) look.width = message.width
     return { ...state, looks: [...state.looks, look].slice(-DEBUG_MAX_LOOKS), lookCount: index }
   }
 
@@ -279,12 +288,37 @@ export function summarizeTurns(turns: DebugTurn[]): DebugSummary {
 const COMMAND_PARTS = ['mood', 'face', 'eyes', 'gaze', 'head', 'hands', 'pace'] as const
 
 function describeLimbCommand(limb: LimbCommand): string {
-  const direction = limb.direction && limb.direction !== 'front' ? ` ${limb.direction}` : ''
+  const direction =
+    limb.heading !== undefined
+      ? ` heading ${limb.heading}°`
+      : limb.direction && limb.direction !== 'front'
+        ? ` ${limb.direction}`
+        : ''
   const parts = [`${limb.limb.replaceAll('_', ' ')} ${limb.raise}°${direction}`]
   if (limb.bend) parts.push(`bend ${limb.bend}°`)
+  if (limb.rotation) parts.push(`rotation ${limb.rotation}°`)
+  if (limb.shrug) parts.push(`shrug ${limb.shrug}`)
   if (limb.palm) parts.push(`palm ${limb.palm}`)
+  if (limb.wrist) parts.push(`wrist ${limb.wrist}°`)
   if (limb.hand) parts.push(`hand ${limb.hand.replaceAll('_', ' ')}`)
+  const fingers = FINGER_NAMES.flatMap((finger) => {
+    const curl = limb.fingers?.[finger]
+    return curl === undefined ? [] : [`${finger} ${curl}`]
+  })
+  if (fingers.length > 0) parts.push(`fingers ${fingers.join(' ')}`)
+  if (limb.spread) parts.push(`spread ${limb.spread}`)
   return parts.join(', ')
+}
+
+function describeAngleCommand(
+  name: string,
+  angles: Partial<Record<string, number>> | undefined,
+): string[] {
+  if (!angles) return []
+  const values = Object.entries(angles).flatMap(([key, value]) =>
+    value === undefined ? [] : [`${key} ${value}°`],
+  )
+  return [`${name} ${values.length > 0 ? values.join(' ') : 'straight'}`]
 }
 
 export function describeBodyCommand(command: BodyCommand): string[] {
@@ -292,6 +326,8 @@ export function describeBodyCommand(command: BodyCommand): string[] {
     const value = command[part]
     return value ? [`${part} ${value.replaceAll('_', ' ')}`] : []
   })
+  parts.push(...describeAngleCommand('head angle', command.head_angle))
+  parts.push(...describeAngleCommand('torso', command.torso))
   if (command.limbs) parts.push(...command.limbs.map(describeLimbCommand))
   if (command.hold) parts.push('held')
   else if (command.seconds !== undefined) parts.push(`${command.seconds} s`)
@@ -311,7 +347,12 @@ export function describeMoveOutcome(body: AvatarBody, moment: BodyMoment | null)
   for (const part of HELD_PARTS) {
     if (body[part] !== RESTING[part]) Object.assign(held, { [part]: body[part] })
   }
-  const now = `Holds ${[...describeBodyCommand(held), ...describeLimbs(body.limbs)].join(', ')}`
+  const holds = [
+    ...describeBodyCommand(held),
+    ...describePosture(body),
+    ...describeLimbs(body.limbs),
+  ]
+  const now = `Holds ${holds.join(', ')}`
   if (!moment) return now
   const { seconds, ...brief } = moment
   const parts = describeBodyCommand(brief)

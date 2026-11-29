@@ -234,8 +234,16 @@ describe('speech server choice', () => {
     })
   })
 
-  it('falls back to the clip for the sex when the uploaded sample is gone', () => {
-    const exists = (path: string) => path !== '.data/voices/doom.wav'
+  it('clones the sample shipped with the app when nobody uploaded one', () => {
+    const exists = (path: string) => path === 'public/voice-samples/doom.wav'
+    expect(resolveTtsSpeaker(speech.tts, doomguy, exists)).toEqual({
+      voice: 'default',
+      referenceClip: 'public/voice-samples/doom.wav',
+    })
+  })
+
+  it('falls back to the clip for the sex when the sample is gone', () => {
+    const exists = (path: string) => !path.endsWith('/doom.wav')
     expect(resolveTtsSpeaker(speech.tts, doomguy, exists)).toEqual({
       voice: 'default',
       referenceClip: 'agent/voices/male.wav',

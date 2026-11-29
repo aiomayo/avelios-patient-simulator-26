@@ -67,6 +67,8 @@ export const LIMB_PALMS = ['down', 'up', 'inward', 'forward'] as const
 
 export const BODY_PACES = ['slow', 'normal', 'quick'] as const
 
+export const FINGER_NAMES = ['thumb', 'index', 'middle', 'ring', 'pinky'] as const
+
 export const AvatarMoodSchema = z.enum(AVATAR_MOODS)
 
 export const AvatarFrameSchema = z.enum(AVATAR_FRAMES)
@@ -95,12 +97,37 @@ export const LimbPalmSchema = z.enum(LIMB_PALMS)
 
 export const BodyPaceSchema = z.enum(BODY_PACES)
 
+export const FingerNameSchema = z.enum(FINGER_NAMES)
+
+const curl = z.number().min(0).max(100)
+
+export const FingerCurlsSchema = z.object({
+  thumb: curl.optional(),
+  index: curl.optional(),
+  middle: curl.optional(),
+  ring: curl.optional(),
+  pinky: curl.optional(),
+})
+
+const FingerCommandSchema = z.object({
+  thumb: z.number().optional(),
+  index: z.number().optional(),
+  middle: z.number().optional(),
+  ring: z.number().optional(),
+  pinky: z.number().optional(),
+})
+
 export const LimbPoseSchema = z.object({
   raise: z.number().min(0).max(180),
-  direction: LimbDirectionSchema,
+  heading: z.number().min(-60).max(180),
   bend: z.number().min(0).max(150),
+  rotation: z.number().min(-90).max(90).optional(),
+  wrist: z.number().min(-90).max(90).optional(),
   hand: LimbHandSchema.optional(),
   palm: LimbPalmSchema.optional(),
+  fingers: FingerCurlsSchema.optional(),
+  spread: curl.optional(),
+  shrug: curl.optional(),
 })
 
 export const LimbPosesSchema = z.object({
@@ -122,14 +149,78 @@ export const LimbCommandSchema = z.object({
   direction: LimbDirectionSchema.optional().describe(
     'Which way the limb is lifted: front (default), diagonal (between front and side), side, across (in front of you towards the other side) or back.',
   ),
+  heading: z
+    .number()
+    .optional()
+    .describe(
+      'Exact direction in degrees instead of direction, for copying a pose: 0 front, 45 diagonal, 90 straight out to the side, negative across your body (-40 in front of your chest), 180 straight back.',
+    ),
   bend: z
     .number()
     .optional()
     .describe('Degrees the elbow or knee is bent: 0 is straight (default), 90 a right angle.'),
+  rotation: z
+    .number()
+    .optional()
+    .describe(
+      'Degrees the upper arm or thigh is turned around its own length, + outward. With the arm out to the side and the elbow bent 90, rotation 90 points the forearm up, 0 forward, -60 down. 0 is the default.',
+    ),
   hand: LimbHandSchema.optional().describe('Arms only: the shape of the hand.'),
   palm: LimbPalmSchema.optional().describe(
     'Arms only: which way the palm faces. inward means towards the middle of your body.',
   ),
+  wrist: z
+    .number()
+    .optional()
+    .describe(
+      'Arms only: degrees the wrist bends, + bends the back of the hand up (like a stop sign), - bends the hand towards the palm. 0 is straight.',
+    ),
+  fingers: FingerCommandSchema.optional().describe(
+    'Arms only: how far each finger is curled, 0 straight, 50 half bent, 100 curled into the palm. Fingers you leave out keep the hand shape. Peace sign: index 0, middle 0, ring 100, pinky 100, thumb 100.',
+  ),
+  spread: z
+    .number()
+    .optional()
+    .describe('Arms only: how far the fingers are spread apart, 0 together, 100 wide apart.'),
+  shrug: z
+    .number()
+    .optional()
+    .describe(
+      'Arms only: how far the shoulder is pulled up towards the ear, 0 relaxed, 100 fully.',
+    ),
+})
+
+export const HeadAngleSchema = z.object({
+  turn: z.number().optional(),
+  tilt: z.number().optional(),
+  bow: z.number().optional(),
+})
+
+export const TorsoSchema = z.object({
+  lean: z.number().optional(),
+  side: z.number().optional(),
+  twist: z.number().optional(),
+})
+
+const HeadAngleCommandSchema = z.object({
+  turn: z
+    .number()
+    .optional()
+    .describe('Degrees you turn your head, + to your left, - to your right.'),
+  tilt: z
+    .number()
+    .optional()
+    .describe('Degrees you tilt your head sideways, + left ear towards your left shoulder.'),
+  bow: z.number().optional().describe('Degrees you bow your head, + chin down, - chin up.'),
+})
+
+const TorsoCommandSchema = z.object({
+  lean: z.number().optional().describe('Degrees your upper body leans, + forward, - back.'),
+  side: z.number().optional().describe('Degrees your upper body bends sideways, + to your left.'),
+  twist: z
+    .number()
+    .optional()
+    .describe('Degrees your shoulders turn, + to your left, - to your right.'),
 })
 
 export const AvatarModelSchema = z.string().regex(/^[\w-]+(\.[\w-]+)*\.glb$/)
@@ -158,6 +249,12 @@ export const BodyCommandSchema = z.object({
   head: AvatarHeadMoveSchema.optional().describe('A brief nod (yes) or head shake (no).'),
   hands: AvatarHandsSchema.optional().describe(
     'What your hands do. "show" holds up both hands with the palms towards the student. "rest" lowers them. wave is always brief.',
+  ),
+  head_angle: HeadAngleCommandSchema.optional().describe(
+    'Exact head angle in degrees, for copying a head tilt or turn. It replaces the head part of gaze, your eyes still follow gaze. All 0 straightens your head.',
+  ),
+  torso: TorsoCommandSchema.optional().describe(
+    'Exact upper body angle in degrees, for copying leaning or turning. All 0 straightens up.',
   ),
   limbs: z
     .array(LimbCommandSchema)
@@ -198,6 +295,8 @@ export const AvatarBodySchema = z.object({
   gaze: AvatarGazeSchema,
   hands: AvatarHandsSchema,
   limbs: LimbPosesSchema,
+  head_angle: HeadAngleSchema.nullable(),
+  torso: TorsoSchema.nullable(),
   pace: BodyPaceSchema,
 })
 
@@ -227,6 +326,10 @@ export type LimbDirection = z.infer<typeof LimbDirectionSchema>
 export type LimbHand = z.infer<typeof LimbHandSchema>
 export type LimbPalm = z.infer<typeof LimbPalmSchema>
 export type BodyPace = z.infer<typeof BodyPaceSchema>
+export type FingerName = z.infer<typeof FingerNameSchema>
+export type FingerCurls = z.infer<typeof FingerCurlsSchema>
+export type HeadAngle = z.infer<typeof HeadAngleSchema>
+export type Torso = z.infer<typeof TorsoSchema>
 export type LimbPose = z.infer<typeof LimbPoseSchema>
 export type LimbPoses = z.infer<typeof LimbPosesSchema>
 export type LimbCommand = z.infer<typeof LimbCommandSchema>

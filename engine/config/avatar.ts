@@ -1,16 +1,20 @@
 import type {
   AvatarFace,
   BodyPace,
+  FingerName,
   AvatarFrame,
   AvatarGaze,
   AvatarHands,
   AvatarHeadMove,
   AvatarMood,
+  HeadAngle,
   LimbDirection,
   LimbHand,
   LimbPalm,
   LimbSide,
+  Torso,
 } from '../schemas/avatar'
+import type { Range } from '../schemas/range'
 
 export const EXPRESSION_MOODS: Record<string, AvatarMood> = {
   angry: 'angry',
@@ -79,6 +83,9 @@ export const BODY_TOOL_DESCRIPTION =
   'and in the same reply say your words. The call returns at once and the movement plays while you keep talking, so never wait for it. ' +
   'Put everything one request asks for into a single call: "lift both arms" is one limbs entry with both_arms, ' +
   '"hold your arms straight out in front of you, palms up" is both_arms with raise 90, direction front and palm up. Set only the parts that change. ' +
+  'To copy an exact pose, use the number fields: heading for the exact direction of a limb, rotation for where a bent forearm points, wrist, every finger with fingers and spread, shrug, and head_angle and torso for your head and upper body. ' +
+  'Examples: "hands up" is both_arms with raise 90, direction side, bend 90 and rotation 90. A peace sign is right_arm with raise 150, bend 30, palm forward and fingers thumb 100, index 0, middle 0, ring 100, pinky 100 with spread 50. ' +
+  'Three fingers up is fingers thumb 100, index 0, middle 0, ring 0, pinky 100. A head tilted to your left is head_angle tilt 20; leaning towards the student is torso lean 20. ' +
   'Without hold you keep the position for seconds and then relax on your own; "lift both arms for ten seconds" is both_arms with raise 180 and seconds 10. ' +
   'For examination positions the student wants you to keep, such as a drift test or a range of motion test, set hold to true and keep it until they let you relax. ' +
   'When the student says stop, enough or put it down, call again at once and lower or relax that part: raise 0 for a limb, hands rest, face relaxed, gaze student. That also ends a timed movement early. ' +
@@ -95,14 +102,63 @@ export const BODY_PACE_ORDER: readonly BodyPace[] = ['quick', 'normal', 'slow']
 export type LimbKind = 'arm' | 'leg'
 
 export interface LimbLimit {
-  raise: Record<LimbDirection, number>
+  raise: readonly (readonly [heading: number, raise: number])[]
+  heading: Range
   bend: number
+  rotation: Range
 }
 
 export const LIMB_LIMITS: Record<LimbKind, LimbLimit> = {
-  arm: { raise: { front: 180, diagonal: 180, side: 180, across: 130, back: 60 }, bend: 150 },
-  leg: { raise: { front: 120, diagonal: 90, side: 45, across: 30, back: 30 }, bend: 140 },
+  arm: {
+    raise: [
+      [-40, 130],
+      [0, 180],
+      [90, 180],
+      [180, 60],
+    ],
+    heading: { min: -60, max: 180 },
+    bend: 150,
+    rotation: { min: -70, max: 90 },
+  },
+  leg: {
+    raise: [
+      [-40, 30],
+      [0, 120],
+      [45, 90],
+      [90, 45],
+      [180, 30],
+    ],
+    heading: { min: -30, max: 180 },
+    bend: 140,
+    rotation: { min: -40, max: 45 },
+  },
 }
+
+export const WRIST_LIMITS: Range = { min: -80, max: 70 }
+
+export const SHRUG_MAX_DEGREES = 25
+
+export const RELAXED_CURL = 25
+
+export const HAND_CURLS: Record<LimbHand, Record<FingerName, number>> = {
+  relaxed: {
+    thumb: RELAXED_CURL,
+    index: RELAXED_CURL,
+    middle: RELAXED_CURL,
+    ring: RELAXED_CURL,
+    pinky: RELAXED_CURL,
+  },
+  open: { thumb: 0, index: 0, middle: 0, ring: 0, pinky: 0 },
+  fist: { thumb: 100, index: 100, middle: 100, ring: 100, pinky: 100 },
+  point: { thumb: 100, index: 0, middle: 100, ring: 100, pinky: 100 },
+  thumbs_up: { thumb: 0, index: 100, middle: 100, ring: 100, pinky: 100 },
+}
+
+export const CURL_LEVELS = [
+  { below: 20, label: 'straight' },
+  { below: 70, label: 'half bent' },
+  { below: 101, label: 'curled' },
+] as const
 
 export const LIMB_MOTION = {
   minMs: 600,
@@ -139,6 +195,42 @@ export const LIMB_PAIRS = [
   { pair: 'both arms', sides: ['left_arm', 'right_arm'] },
   { pair: 'both legs', sides: ['left_leg', 'right_leg'] },
 ] as const
+
+export const HEAD_ANGLE_LIMITS: Record<keyof HeadAngle, Range> = {
+  turn: { min: -70, max: 70 },
+  tilt: { min: -40, max: 40 },
+  bow: { min: -40, max: 45 },
+}
+
+export const TORSO_LIMITS: Record<keyof Torso, Range> = {
+  lean: { min: -20, max: 35 },
+  side: { min: -12, max: 12 },
+  twist: { min: -40, max: 40 },
+}
+
+export interface AngleLabel {
+  verb: string
+  plus: string
+  minus: string
+}
+
+export const HEAD_ANGLE_LABELS: Record<keyof HeadAngle, AngleLabel> = {
+  turn: { verb: 'turned', plus: 'to your left', minus: 'to your right' },
+  tilt: { verb: 'tilted', plus: 'to your left', minus: 'to your right' },
+  bow: { verb: 'tipped', plus: 'forward, chin down', minus: 'back, chin up' },
+}
+
+export const TORSO_LABELS: Record<keyof Torso, AngleLabel> = {
+  lean: { verb: 'leaning', plus: 'forward', minus: 'back' },
+  side: { verb: 'bent', plus: 'to your left', minus: 'to your right' },
+  twist: { verb: 'turned', plus: 'to your left', minus: 'to your right' },
+}
+
+export const BODY_ROTATE_SPINE = {
+  x: 1 / 2 + 1 / 8 + 1 / 24,
+  y: 1 / 2 + 1 / 2 + 1 / 4,
+  z: 1 / 12 + 1 / 12 + 1 / 24,
+} as const
 
 export const LIMB_DIRECTION_LABELS: Record<LimbDirection, string> = {
   front: 'to the front',
@@ -372,4 +464,5 @@ export const BODY_RULE =
   'On your own, use it rarely and only when the patient would really react, for example wincing at sudden pain. ' +
   'Held things stay until you change them: if you closed your eyes, they stay closed until you open them, and you open them as soon as the student says so. The same goes for arms and legs you hold up. ' +
   'Timed movements end on their own after their seconds, and you end any movement early as soon as the student asks you to stop. Keep talking normally while you move. ' +
+  'When you copy the student, match their angles, fingers, head and upper body as closely as you can with the number fields. ' +
   `The ${BODY_TOOL_NAME} result tells you what your body looks like now, including anything you could not do. Never describe your movements in words.`

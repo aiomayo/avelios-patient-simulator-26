@@ -20,8 +20,8 @@ export interface PickedAudio extends PickedFile {
   type: string
 }
 
-export function voiceSamplePath(file: string): string {
-  return `${VOICE_SAMPLE.dir}/${file}`
+export function voiceSamplePaths(file: string): string[] {
+  return [`${VOICE_SAMPLE.dir}/${file}`, `${VOICE_SAMPLE.bundledDir}/${file}`]
 }
 
 export function voiceSampleFileProblem(file: PickedAudio): string | null {

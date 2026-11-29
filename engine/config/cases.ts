@@ -185,19 +185,19 @@ export const PATIENT_CASES: PatientCase[] = [
     ],
     difficulty: 'advanced',
     minutes: 8,
-    greeting: 'Hi, doctor. Honestly, I think I am fine.',
+    greeting: "Good morning doctor, I don't feel well.",
     manner:
       'Fairly friendly and you talk a normal amount. You are in mild pain but strongly play everything down and think you are fine. You bring up the dizziness yourself.',
     facts: [
       { text: 'You feel dizzy.', transparency: 1 },
       { text: 'Your head hurts.', transparency: 0.9 },
       {
-        text: 'You had a crash on your bicycle.',
-        transparency: 0.8,
+        text: 'You feel dizzy since you had a crash on your bicycle.',
+        transparency: 0.9,
       },
       {
         text: 'You fell onto your head in the crash and were not wearing a helmet',
-        transparency: 0,
+        transparency: 0.2,
       },
       { text: 'You have no other illnesses and take no regular medicine.', transparency: 0.5 },
     ],
@@ -367,24 +367,25 @@ export const PATIENT_CASES: PatientCase[] = [
     occupation: 'School student',
     setting: 'Emergency department',
     complaint: 'Dizziness and headache',
-    quote: 'I feel dizzy. And my head hurts.',
-    triageNote: 'Dizzy with a headache after a school sports day. Flushed face.',
+    quote: 'I feel really dizzy and my head is pounding. It started at sports day this afternoon.',
+    triageNote:
+      'Brought in by her sports teacher after a school sports day. Dizzy with a headache, flushed face, vomited once on the way.',
     vitals: [
       {
         instrument: 'pulse',
         label: 'HR',
-        value: '108',
+        value: '112',
         unit: 'bpm',
         indicated: true,
-        rationale: 'Heat illness and dizziness raise the heart rate.',
+        rationale: 'Heat and fluid loss raise the heart rate, and it shows how dry she is.',
       },
       {
         instrument: 'bp',
         label: 'BP',
-        value: '106/64',
+        value: '102/62',
         unit: 'mmHg',
         indicated: true,
-        rationale: 'She is dizzy, so a low blood pressure from the heat needs ruling out.',
+        rationale: 'She is dizzy when she stands, so a low blood pressure needs ruling out.',
       },
       {
         instrument: 'spo2',
@@ -400,76 +401,105 @@ export const PATIENT_CASES: PatientCase[] = [
         value: '38.4',
         unit: '°C',
         indicated: true,
-        rationale: 'Her head feels hot after a day in the sun, so her temperature is key.',
+        rationale:
+          'Temperature separates heat exhaustion from heat stroke, which starts at about 40 °C.',
       },
     ],
     difficulty: 'intermediate',
     minutes: 7,
-    greeting: 'Hi.',
+    greeting: 'Hi. Um, are you the doctor?',
     manner:
-      'Friendly and you talk a normal amount. You are in mild discomfort and make it sound a little worse than it is. You bring up the dizziness yourself.',
+      'A friendly, slightly embarrassed teenager. You talk casually and say "um" and "kind of". You feel rough but stay polite. You play down anything that could get you into trouble with your mum, and you relax and open up when the student is kind to you.',
     facts: [
-      { text: 'You feel dizzy.', transparency: 1 },
-      { text: 'You have a headache.', transparency: 0.9 },
-      { text: 'Your head feels hot.', transparency: 0.8 },
+      { text: 'You feel dizzy, and it gets worse when you stand up.', transparency: 1 },
       {
-        text: 'Only your head feels hot. Your body feels normal. You only say this if asked directly whether the rest of you feels hot as well.',
-        transparency: 0.3,
-      },
-      {
-        text: 'You drank several bottles of water because it was so hot. You mention this when asked what you drank.',
-        transparency: 0.5,
-      },
-      {
-        text: 'You spent the whole day at the Bundesjugendspiele, the school sports day.',
+        text: 'Your whole head is pounding. It started this afternoon and has got worse since.',
         transparency: 0.9,
       },
       {
-        text: 'You were in the sun all day without a cap. You mention this when asked about sun or what you wore.',
+        text: 'Today was the Bundesjugendspiele, the school sports day. You were outside on the sports field from eight in the morning until three, and it was very hot and sunny. You ran the 800 metres around midday.',
+        transparency: 0.9,
+      },
+      { text: 'Your face and head feel hot, and you feel sick.', transparency: 0.7 },
+      {
+        text: 'You threw up once on the way to the hospital. You find that embarrassing and mention it only when asked about feeling sick or vomiting.',
+        transparency: 0.4,
+      },
+      {
+        text: 'You drank one small bottle of water all day, because you did not want to keep queuing for the toilet. You mention it when asked what or how much you drank.',
         transparency: 0.5,
       },
-      { text: 'You are healthy and take no regular medicine.', transparency: 0.5 },
+      {
+        text: 'You wore no cap all day. Your mum packed one, but you left it in your bag because none of your friends wore one. When first asked about the sun, you only say that it was really sunny. You admit there was no cap only if asked directly about a cap, a hat or sun protection.',
+        transparency: 0.2,
+      },
+      {
+        text: 'Your neck is not stiff. You can put your chin on your chest without pain, bright light does not bother you, and you have no rash.',
+        transparency: 0.5,
+      },
+      {
+        text: 'Your thinking is clear. You know where you are and what day it is, and your eyesight is normal. When the student shows you something, you look at it and say exactly what you see.',
+        transparency: 0.5,
+      },
+      {
+        text: 'You are healthy, take no regular medicine and have no allergies. You do not drink alcohol or take drugs.',
+        transparency: 0.5,
+      },
+      {
+        text: 'You are in your last year of school and want to study medicine at TUM in Munich. You went to their open day last month and loved it. You light up whenever TUM comes up.',
+        transparency: 0.5,
+      },
     ],
-    concern: 'You are embarrassed to be here and worry that your parents will be cross.',
+    concern:
+      'You are scared that a headache this bad means something is wrong inside your head. You also dread your mum saying "I told you so" about the cap.',
     diagnosis: 'Sunstroke (heat exhaustion)',
     differentials: ['Heat stroke', 'Dehydration', 'Meningitis'],
     teachingPoint:
-      'The key details, a whole day in the sun without a cap, only come out when asked about. Ask about exposure and fluids, and check for features of heat stroke or meningitis.',
+      'She plays down the two details that explain everything: no cap and almost nothing to drink. Ask about sun protection and fluids directly, then rule out the dangerous look-alikes: a clear head and a temperature under 40 °C argue against heat stroke, a free neck against meningitis.',
     medications: [
       {
         id: 'oral-rehydration-salts',
         role: 'indicated',
-        rationale: 'She drank only plain water all day, so she needs salt as well as fluid.',
+        rationale: 'She sweated all day and drank almost nothing, so she needs fluid and salt.',
       },
       {
         id: 'sodium-chloride',
         role: 'indicated',
         rationale:
-          'Intravenous saline replaces fluid and salt if she cannot drink or does not improve.',
+          'She has already vomited, so intravenous saline replaces fluid and salt if she cannot keep drinks down.',
       },
       {
-        id: 'paracetamol',
+        id: 'ibuprofen',
         role: 'avoid',
         rationale:
-          'Her temperature comes from heat, not infection, so antipyretics do not help. Cooling does.',
+          'Anti-inflammatory painkillers can harm the kidneys while she is this dry. Cooling and fluids treat the headache.',
       },
     ],
     voice: 'af_sky',
-    vocabulary: ['Bundesjugendspiele', 'sunstroke', 'dizzy'],
+    vocabulary: ['Bundesjugendspiele', 'TUM', 'sunstroke', 'dizzy', 'cap'],
     avatar: { model: 'sara.glb', rig: 'mpfb', mood: 'sad' },
     checklist: [
       { id: 'intro', category: 'rapport', label: 'Introduces themselves and their role' },
       { id: 'open', category: 'rapport', label: 'Starts with an open question' },
-      { id: 'dizziness', category: 'complaint', label: 'Dizziness and headache' },
-      { id: 'heat', category: 'complaint', label: 'Whether she feels hot and where' },
-      { id: 'exposure', category: 'red-flags', label: 'Time in the sun and head covering' },
+      { id: 'dizziness', category: 'complaint', label: 'Dizziness and headache, onset and course' },
+      { id: 'nausea', category: 'complaint', label: 'Nausea and vomiting' },
+      {
+        id: 'exposure',
+        category: 'red-flags',
+        label: 'Time in the sun and whether she wore a cap',
+      },
       { id: 'fluids', category: 'background', label: 'What and how much she drank' },
       {
         id: 'meningism',
         category: 'red-flags',
-        label: 'Neck stiffness, rash, confusion or vomiting',
+        label: 'Neck stiffness, light sensitivity or rash',
       },
-      { id: 'pmh', category: 'background', label: 'Past medical history and medication' },
+      { id: 'orientation', category: 'red-flags', label: 'Checks that she is clear and oriented' },
+      {
+        id: 'pmh',
+        category: 'background',
+        label: 'Past medical history, medication and allergies',
+      },
       { id: 'ice', category: 'perspective', label: 'Her worries or what she thinks is going on' },
       { id: 'summary', category: 'perspective', label: 'Summarises or explains what happens next' },
     ],
@@ -591,39 +621,43 @@ export const PATIENT_CASES: PatientCase[] = [
     age: 82,
     sex: 'male',
     occupation: 'Retired carpenter',
-    setting: 'General practice',
-    complaint: 'Weak arm and trouble speaking',
-    quote: "My arm won't do what I want. And the words... they don't come out right.",
-    triageNote: 'Right arm weakness and slurred speech. Brought in because his wife insisted.',
+    setting: 'Emergency department',
+    complaint: 'Arm weakness and speech trouble this morning, now gone',
+    quote:
+      'This morning my right hand went weak and the words would not come out. It is all gone now. I feel fine, really.',
+    triageNote:
+      'Wife reports ten minutes of right arm weakness and muddled speech at breakfast. No symptoms on arrival. Blood sugar at triage 5.8 mmol/l.',
     vitals: [
       {
         instrument: 'pulse',
         label: 'HR',
-        value: '92',
+        value: '84',
         unit: 'bpm',
         indicated: true,
-        rationale: 'An irregular or fast pulse can point to the heart as the source of a stroke.',
+        rationale: 'An irregular pulse would point to the heart as the source of a clot.',
       },
       {
         instrument: 'bp',
         label: 'BP',
-        value: '178/102',
+        value: '186/104',
         unit: 'mmHg',
         indicated: true,
-        rationale: 'Blood pressure is a key part of any suspected stroke and decides treatment.',
+        rationale:
+          'High blood pressure is the main risk factor for a stroke and counts in the risk score after a TIA.',
       },
       {
         instrument: 'spo2',
         label: 'SpO₂',
-        value: '96',
+        value: '97',
         unit: '%',
-        indicated: true,
-        rationale: 'Low oxygen harms the brain further, so it is checked in every stroke.',
+        indicated: false,
+        rationale:
+          'His symptoms are gone and he breathes easily, so oxygen saturation does not change the plan.',
       },
       {
         instrument: 'temp',
         label: 'Temp',
-        value: '36.8',
+        value: '36.6',
         unit: '°C',
         indicated: false,
         rationale: 'Nothing in his story points to infection.',
@@ -631,72 +665,112 @@ export const PATIENT_CASES: PatientCase[] = [
     ],
     difficulty: 'intermediate',
     minutes: 7,
-    greeting: 'Good morning, doctor. Nice to meet you.',
+    greeting: 'Good morning, doctor. I am sorry to take up your time.',
     manner:
-      'Very polite and warm, but you say little and your speech is slow and slurred. You feel very unwell and still play your problems down a little. You bring up the arm and the speech problem yourself.',
+      'Polite, warm and a little old-fashioned. You speak clearly and normally in full sentences, and nothing is slurred any more. You are slightly embarrassed to be here and make light of what happened, but you answer honestly when asked directly.',
     facts: [
-      { text: 'You have trouble moving your right arm.', transparency: 1 },
-      { text: 'You have trouble speaking.', transparency: 1 },
-      { text: 'Your tongue feels numb.', transparency: 0.9 },
       {
-        text: 'When you hold your arms out in front of you and close your eyes, they do not stay in the same position. You mention this when asked about your arms in detail.',
+        text: 'At breakfast this morning your right hand suddenly went weak and you dropped your coffee cup.',
+        transparency: 1,
+      },
+      {
+        text: 'At the same moment you could not get your words out. You knew what you wanted to say, but only muddled words came.',
+        transparency: 1,
+      },
+      {
+        text: 'It started around eight this morning, lasted about ten minutes and then went away completely. You feel entirely normal now.',
         transparency: 0.7,
       },
       {
-        text: 'You feel dizzy. You only mention this when asked whether anything else feels wrong.',
+        text: 'Your wife saw it. She says the right corner of your mouth hung down while it lasted. You mention this when asked what your wife noticed or whether your face changed.',
+        transparency: 0.6,
+      },
+      {
+        text: 'You had no headache, did not pass out, and did not shake or jerk.',
         transparency: 0.5,
       },
       {
-        text: 'Your wife sent you to the doctor. You avoid saying so at first and only mention it if asked again why you came.',
-        transparency: 0.3,
+        text: 'You have had high blood pressure for years and your doctor prescribed ramipril. When first asked about medicines, you only say that you have a blood pressure tablet. You admit that you stopped taking it three weeks ago, because it made you dizzy and you felt fine without it, only if asked directly whether you still take it or take it every day. Your wife does not know.',
+        transparency: 0.2,
       },
       {
-        text: 'You have no other illnesses you know of and take no regular medicine.',
+        text: 'Everything works again. You can smile evenly, and you can hold both arms straight out with your eyes closed without either arm sinking.',
+        transparency: 0.5,
+      },
+      {
+        text: 'Your speech and reading are back to normal. When the student shows you something, you look at it, name what you see and read any writing out loud.',
+        transparency: 0.5,
+      },
+      {
+        text: 'Your granddaughter Lena studies mechanical engineering at TUM in Munich. You are very proud of her and light up whenever TUM comes up.',
+        transparency: 0.5,
+      },
+      {
+        text: 'You take no other medicine and no blood thinners, you have no allergies and you are not diabetic.',
         transparency: 0.5,
       },
     ],
-    concern: 'You do not want to make a fuss and only came because your wife insisted.',
-    diagnosis: 'Acute ischaemic stroke',
-    differentials: ['Intracerebral haemorrhage', 'Transient ischaemic attack', 'Hypoglycaemia'],
+    concern:
+      'Your older brother had a stroke at seventy-five and never spoke properly again. You are afraid the same is starting with you. That is the real reason you let your wife bring you.',
+    diagnosis: 'Transient ischaemic attack (TIA)',
+    differentials: ['Ischaemic stroke', 'Intracerebral haemorrhage', 'Focal seizure'],
     teachingPoint:
-      'Sudden arm weakness, slurred speech and arm drift are a stroke. Find out exactly when the symptoms started, because time decides treatment, and send him to hospital straight away.',
+      'Symptoms that have gone are no reason to relax. Ten minutes of arm weakness and lost speech is a transient ischaemic attack, and the risk of a full stroke is highest in the next two days. Pin down when it started and how long it lasted, ask whether he really takes his tablets, and get him scanned and onto a stroke unit today.',
     medications: [
-      {
-        id: 'alteplase',
-        role: 'indicated',
-        rationale:
-          'Within 4.5 hours of onset, once CT has ruled out bleeding, thrombolysis can reverse the stroke.',
-      },
       {
         id: 'aspirin',
         role: 'indicated',
         rationale:
-          'Aspirin is started once CT has ruled out bleeding, or 24 hours after thrombolysis.',
+          'Once a scan has ruled out bleeding, aspirin lowers the risk of an early stroke after a TIA.',
+      },
+      {
+        id: 'clopidogrel',
+        role: 'indicated',
+        rationale:
+          'After a high-risk TIA, clopidogrel is added to aspirin for the first three weeks.',
+      },
+      {
+        id: 'atorvastatin',
+        role: 'indicated',
+        rationale: 'A high-dose statin lowers the risk of another event after a TIA.',
+      },
+      {
+        id: 'ramipril',
+        role: 'indicated',
+        rationale:
+          'He stopped his blood pressure tablet. Restarting it is his best long-term protection against a stroke.',
+      },
+      {
+        id: 'alteplase',
+        role: 'avoid',
+        rationale:
+          'His symptoms are gone, so thrombolysis has nothing left to reverse and only adds a bleeding risk.',
       },
       {
         id: 'heparin',
         role: 'avoid',
-        rationale: 'Early full anticoagulation raises the risk of bleeding into the damaged brain.',
-      },
-      {
-        id: 'glucose-infusion',
-        role: 'avoid',
         rationale:
-          'Glucose is only for a low blood sugar. A high blood sugar worsens brain damage after a stroke.',
+          'Without atrial fibrillation, full anticoagulation does not prevent a stroke after a TIA and raises the bleeding risk.',
       },
     ],
     voice: 'bm_george',
-    vocabulary: ['stroke', 'numb', 'slurred'],
+    vocabulary: ['TIA', 'TUM', 'ramipril', 'stroke', 'tablet'],
     avatar: { model: 'juergen.glb', rig: 'mpfb', mood: 'neutral' },
     checklist: [
       { id: 'intro', category: 'rapport', label: 'Introduces themselves and their role' },
       { id: 'open', category: 'rapport', label: 'Starts with an open question' },
-      { id: 'weakness', category: 'complaint', label: 'Which side is weak and since when' },
-      { id: 'speech', category: 'complaint', label: 'Speech and numbness of the tongue' },
-      { id: 'onset', category: 'red-flags', label: 'Exact time the symptoms started' },
-      { id: 'drift', category: 'red-flags', label: 'Arm drift or other weakness' },
-      { id: 'dizziness', category: 'complaint', label: 'Dizziness, vision or balance problems' },
-      { id: 'pmh', category: 'background', label: 'Past medical history and medication' },
+      { id: 'episode', category: 'complaint', label: 'What happened to his arm and speech' },
+      { id: 'onset', category: 'red-flags', label: 'Exact time it started and how long it lasted' },
+      { id: 'resolved', category: 'complaint', label: 'Whether anything is still wrong now' },
+      { id: 'witness', category: 'complaint', label: 'What his wife saw, including his face' },
+      { id: 'mimics', category: 'red-flags', label: 'Headache, blackout or jerking' },
+      { id: 'fast', category: 'red-flags', label: 'Checks face, arms and speech' },
+      {
+        id: 'tablets',
+        category: 'background',
+        label: 'Blood pressure and whether he takes his tablets',
+      },
+      { id: 'pmh', category: 'background', label: 'Other illnesses, medication and allergies' },
       { id: 'ice', category: 'perspective', label: 'His worries and why he came' },
       { id: 'summary', category: 'perspective', label: 'Summarises or explains what happens next' },
     ],

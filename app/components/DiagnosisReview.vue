@@ -246,8 +246,8 @@ import {
   PRIMARY_VERDICT_TONES,
   REASONING_TONES,
 } from '~engine/config/diagnosis'
-import { type DiagnosisReport, diagnosisScoreTone } from '~engine/domain/diagnosis'
-import type { PrimaryVerdict } from '~engine/schemas/diagnosis'
+import { diagnosisScoreTone } from '~engine/domain/diagnosis'
+import type { DiagnosisReport, PrimaryVerdict } from '~engine/schemas/diagnosis'
 
 export type DiagnosisReviewStatus = 'none' | 'loading' | 'error' | 'ready'
 

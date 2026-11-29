@@ -1,27 +1,36 @@
 import { initialBody, moodFromExpression } from '~engine/domain/avatar'
 import { applySegment, type TranscriptSegment } from '~engine/domain/transcript'
 import type { DebriefReport } from '~engine/domain/debrief'
-import { type DiagnosisReport, isCurrentDiagnosisReport } from '~engine/domain/diagnosis'
+import { isCurrentDiagnosisReport } from '~engine/domain/diagnosis'
 import type { AvatarBody, AvatarMood, BodyMove } from '~engine/schemas/avatar'
 import type { CaseSummary } from '~engine/schemas/case'
-import type { DiagnosisAnswer } from '~engine/schemas/diagnosis'
-import type { InstrumentId, Reading } from '~engine/schemas/instrument'
+import type { DiagnosisAnswer, DiagnosisReport } from '~engine/schemas/diagnosis'
+import type { InstrumentId, Reading, VitalReview } from '~engine/schemas/instrument'
+import type {
+  SessionDraft,
+  SessionRecord,
+  SessionUpdate,
+  TimedReading,
+} from '~engine/schemas/session'
 import type { TranscriptEntry } from '~engine/schemas/transcript'
 
 const STORAGE_KEY = 'vip:last-interview'
 const KEPT_MOMENTS = 8
 
-export interface TimedReading extends Reading {
-  at: number
-}
-
 interface StoredInterview {
+  sessionId?: string | null
+  recordedAt?: string | null
   patient: CaseSummary
   entries: TranscriptEntry[]
   readings?: TimedReading[]
   durationMs: number
   answer?: DiagnosisAnswer | null
   diagnosisReview?: DiagnosisReport | null
+  vitalsReview?: VitalReview[] | null
+}
+
+interface SessionLink {
+  id: string | null
 }
 
 export const useInterviewStore = defineStore('interview', () => {
@@ -44,6 +53,11 @@ export const useInterviewStore = defineStore('interview', () => {
   const report = ref<DebriefReport | null>(null)
   const answer = ref<DiagnosisAnswer | null>(null)
   const diagnosisReview = ref<DiagnosisReport | null>(null)
+  const vitalsReview = ref<VitalReview[] | null>(null)
+  const sessionId = ref<string | null>(null)
+  const recordedAt = ref<string | null>(null)
+  let link: SessionLink = { id: null }
+  let syncing: Promise<void> = Promise.resolve()
 
   const mood = computed<InterviewMood>(() => {
     if (phase.value !== 'live') return 'idle'
@@ -72,6 +86,45 @@ export const useInterviewStore = defineStore('interview', () => {
     report.value = null
     answer.value = null
     diagnosisReview.value = null
+    vitalsReview.value = null
+    linkSession(null, null)
+  }
+
+  function linkSession(id: string | null, at: string | null) {
+    link = { id }
+    sessionId.value = id
+    recordedAt.value = at
+  }
+
+  function queueSync(task: () => Promise<void>) {
+    syncing = syncing.then(task).catch(() => undefined)
+  }
+
+  function saveSession() {
+    if (!patient.value) return
+    const draft: SessionDraft = {
+      patient: patient.value,
+      entries: entries.value,
+      readings: readings.value,
+      durationMs: durationMs.value,
+    }
+    const target = link
+    queueSync(async () => {
+      const record = await $fetch<SessionRecord>('/api/sessions', { method: 'POST', body: draft })
+      target.id = record.id
+      if (link !== target) return
+      sessionId.value = record.id
+      recordedAt.value = record.createdAt
+      persist()
+    })
+  }
+
+  function updateSession(update: SessionUpdate) {
+    const target = link
+    queueSync(async () => {
+      if (!target.id) return
+      await $fetch(`/api/sessions/${target.id}`, { method: 'PATCH', body: update })
+    })
   }
 
   function setPhase(next: InterviewPhase) {
@@ -131,28 +184,55 @@ export const useInterviewStore = defineStore('interview', () => {
     phase.value = 'ended'
     measuring.value = null
     persist()
+    saveSession()
   }
 
   function submitAnswer(next: DiagnosisAnswer | null) {
     answer.value = next
     diagnosisReview.value = null
     persist()
+    updateSession({ answer: next, diagnosisReview: null })
   }
 
   function setDiagnosisReview(next: DiagnosisReport | null) {
     diagnosisReview.value = next
+    persist()
+    updateSession({ diagnosisReview: next })
+  }
+
+  function setVitalsReview(next: VitalReview[] | null) {
+    vitalsReview.value = next
+    persist()
+    updateSession({ vitalsReview: next })
+  }
+
+  function load(record: SessionRecord) {
+    prepare(record.patient)
+    entries.value = record.entries
+    readings.value = record.readings
+    durationMs.value = record.durationMs
+    answer.value = record.answer
+    diagnosisReview.value = isCurrentDiagnosisReport(record.diagnosisReview)
+      ? record.diagnosisReview
+      : null
+    vitalsReview.value = record.vitalsReview
+    linkSession(record.id, record.createdAt)
+    phase.value = 'ended'
     persist()
   }
 
   function persist() {
     if (!patient.value) return
     const stored: StoredInterview = {
+      sessionId: sessionId.value,
+      recordedAt: recordedAt.value,
       patient: patient.value,
       entries: entries.value,
       readings: readings.value,
       durationMs: durationMs.value,
       answer: answer.value,
       diagnosisReview: diagnosisReview.value,
+      vitalsReview: vitalsReview.value,
     }
     try {
       sessionStorage.setItem(STORAGE_KEY, JSON.stringify(stored))
@@ -175,6 +255,8 @@ export const useInterviewStore = defineStore('interview', () => {
       diagnosisReview.value = isCurrentDiagnosisReport(stored.diagnosisReview)
         ? stored.diagnosisReview
         : null
+      vitalsReview.value = stored.vitalsReview ?? null
+      linkSession(stored.sessionId ?? null, stored.recordedAt ?? null)
       phase.value = 'ended'
       return true
     } catch {
@@ -201,6 +283,9 @@ export const useInterviewStore = defineStore('interview', () => {
     report,
     answer,
     diagnosisReview,
+    vitalsReview,
+    sessionId,
+    recordedAt,
     mood,
     prepare,
     setPhase,
@@ -216,6 +301,8 @@ export const useInterviewStore = defineStore('interview', () => {
     finish,
     submitAnswer,
     setDiagnosisReview,
+    setVitalsReview,
+    load,
     restore,
   }
 })

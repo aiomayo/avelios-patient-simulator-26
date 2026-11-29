@@ -1,8 +1,16 @@
 import { type SQL, type SQLWrapper, sql } from 'drizzle-orm'
-import { check, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core'
+import { check, index, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core'
 import { AVATAR_MOODS, AVATAR_RIGS } from '../engine/schemas/avatar'
-import { CASE_DIFFICULTIES, CHECKLIST_CATEGORIES, PATIENT_SEXES } from '../engine/schemas/case'
-import { INSTRUMENT_IDS } from '../engine/schemas/instrument'
+import {
+  CASE_DIFFICULTIES,
+  CHECKLIST_CATEGORIES,
+  type CaseSummary,
+  PATIENT_SEXES,
+} from '../engine/schemas/case'
+import type { DiagnosisAnswer, DiagnosisReport } from '../engine/schemas/diagnosis'
+import { INSTRUMENT_IDS, type VitalReview } from '../engine/schemas/instrument'
+import type { TimedReading } from '../engine/schemas/session'
+import type { TranscriptEntry } from '../engine/schemas/transcript'
 
 export const PERSONA_LINE_KINDS = ['fact', 'differential', 'vocabulary'] as const
 
@@ -100,5 +108,28 @@ export const personaLines = sqliteTable(
   (table) => [
     primaryKey({ columns: [table.personaId, table.kind, table.position] }),
     check('persona_line_kind', oneOf(table.kind, PERSONA_LINE_KINDS)),
+  ],
+)
+
+const ISO_NOW = sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`
+
+export const interviewSessions = sqliteTable(
+  'interview_session',
+  {
+    id: text().primaryKey(),
+    caseId: text('case_id').notNull(),
+    patient: text({ mode: 'json' }).$type<CaseSummary>().notNull(),
+    entries: text({ mode: 'json' }).$type<TranscriptEntry[]>().notNull(),
+    readings: text({ mode: 'json' }).$type<TimedReading[]>().notNull(),
+    durationMs: integer('duration_ms').notNull(),
+    answer: text({ mode: 'json' }).$type<DiagnosisAnswer>(),
+    diagnosisReview: text('diagnosis_review', { mode: 'json' }).$type<DiagnosisReport>(),
+    vitalsReview: text('vitals_review', { mode: 'json' }).$type<VitalReview[]>(),
+    createdAt: text('created_at').notNull().default(ISO_NOW),
+    updatedAt: text('updated_at').notNull().default(ISO_NOW),
+  },
+  (table) => [
+    index('interview_session_created_at').on(table.createdAt),
+    check('interview_session_duration', sql`${table.durationMs} >= 0`),
   ],
 )

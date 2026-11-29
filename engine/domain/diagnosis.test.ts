@@ -17,6 +17,7 @@ import type { Rating } from '~engine/schemas/debrief'
 import {
   type DiagnosisAnswer,
   type DiagnosisEvaluation,
+  DiagnosisReportSchema,
   DiagnosisReviewRequestSchema,
   type PrimaryVerdict,
 } from '~engine/schemas/diagnosis'
@@ -141,6 +142,11 @@ describe('buildDiagnosisReport', () => {
     expect(report.nextSteps).toEqual(['Ask about risk factors.', 'Two', 'Three'])
     expect(report.nextSteps).toHaveLength(DIAGNOSIS_FEEDBACK_LIMITS.nextSteps)
     expect(report.answer).toBe(answer)
+  })
+
+  it('matches the report schema', () => {
+    const report = buildDiagnosisReport(heartAttack, answer, evaluation('close', [true, false]))
+    expect(DiagnosisReportSchema.parse(report)).toEqual(report)
   })
 })
 

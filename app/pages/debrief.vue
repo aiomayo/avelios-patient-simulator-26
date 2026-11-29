@@ -4,7 +4,10 @@
       <div class="flex min-w-0 items-center gap-5">
         <PatientAvatar :name="patient.name" :avatar="patient.avatar" size="lg" />
         <div class="min-w-0">
-          <p class="label">Debrief · {{ patient.occupation }}, {{ patient.age }}</p>
+          <p class="label">
+            Debrief · {{ patient.occupation }}, {{ patient.age }}
+            <template v-if="recordedOn"> · {{ recordedOn }}</template>
+          </p>
           <h1 class="mt-1 text-4xl leading-[1.05] font-semibold tracking-tight sm:text-5xl">
             {{ patient.name }}
           </h1>
@@ -96,16 +99,19 @@
 <script setup lang="ts">
 import { DEBRIEF_DEFAULTS } from '~engine/config/debrief'
 import { VITAL_VERDICT_LABELS } from '~engine/config/instruments'
-import type { DiagnosisReport } from '~engine/domain/diagnosis'
 import { finalTranscript, transcriptStats } from '~engine/domain/transcript'
+import type { DiagnosisReport } from '~engine/schemas/diagnosis'
 import type { VitalReview } from '~engine/schemas/instrument'
+import type { SessionRecord } from '~engine/schemas/session'
 import type { DiagnosisReviewStatus } from '~/components/DiagnosisReview.vue'
 
 const store = useInterviewStore()
+const route = useRoute()
 
 const patient = computed(() => (store.phase === 'ended' ? store.patient : null))
 const transcript = computed(() => finalTranscript(store.entries))
-const review = ref<VitalReview[] | null>(null)
+const review = computed(() => store.vitalsReview)
+const recordedOn = computed(() => (store.recordedAt ? formatSessionDate(store.recordedAt) : ''))
 const stats = computed(() => transcriptStats(store.entries, store.durationMs))
 const diagnosisLoading = ref(false)
 const diagnosisError = ref('')
@@ -145,13 +151,24 @@ function reviewFailure(error: unknown): string {
 }
 
 async function reviewVitals(patientId: string) {
+  if (store.vitalsReview) return
   try {
-    review.value = await $fetch<VitalReview[]>(`/api/cases/${patientId}/vitals-review`, {
+    const vitals = await $fetch<VitalReview[]>(`/api/cases/${patientId}/vitals-review`, {
       method: 'POST',
       body: { measured: store.readings.map((reading) => reading.instrument) },
     })
+    store.setVitalsReview(vitals)
   } catch {
-    review.value = null
+    return
+  }
+}
+
+async function openSession(id: string): Promise<boolean> {
+  try {
+    store.load(await $fetch<SessionRecord>(`/api/sessions/${encodeURIComponent(id)}`))
+    return true
+  } catch {
+    return false
   }
 }
 
@@ -175,7 +192,13 @@ const tiles = computed(() => [
 ])
 
 onMounted(async () => {
-  if (!store.restore() || !store.patient) return await navigateTo('/')
+  const sessionId = typeof route.query.session === 'string' ? route.query.session : ''
+  if (sessionId && sessionId !== store.sessionId) {
+    if (!(await openSession(sessionId))) return await navigateTo('/history')
+  } else if (!store.restore()) {
+    return await navigateTo('/')
+  }
+  if (!store.patient) return await navigateTo('/')
   await Promise.all([reviewVitals(store.patient.id), reviewDiagnosis()])
 })
 

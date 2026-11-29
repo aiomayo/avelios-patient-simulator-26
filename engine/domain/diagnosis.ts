@@ -13,55 +13,16 @@ import type { InstrumentId } from '../schemas/instrument'
 import type { Rating } from '../schemas/debrief'
 import type {
   DiagnosisAnswer,
+  DiagnosisDifferentialResult,
   DiagnosisEvaluation,
   DiagnosisPart,
+  DiagnosisPartScore,
+  DiagnosisReport,
+  DiagnosisScore,
   DiagnosisTone,
-  PrimaryVerdict,
 } from '../schemas/diagnosis'
 import type { TranscriptEntry } from '../schemas/transcript'
 import { type DebriefPrompt, formatTranscript } from './debrief'
-
-export interface DiagnosisPartScore {
-  part: DiagnosisPart
-  label: string
-  weight: number
-  fraction: number
-}
-
-export interface DiagnosisScore {
-  percent: number
-  parts: DiagnosisPartScore[]
-}
-
-export interface DiagnosisDifferentialResult {
-  id: string
-  label: string
-  named: boolean
-  given: string
-  clue: string
-}
-
-export interface DiagnosisExtraDifferential {
-  given: string
-  plausible: boolean
-}
-
-export interface DiagnosisReport {
-  version: typeof DIAGNOSIS_REPORT_VERSION
-  caseId: string
-  score: DiagnosisScore
-  answer: DiagnosisAnswer
-  primary: { verdict: PrimaryVerdict; comment: string }
-  differentials: DiagnosisDifferentialResult[]
-  extraDifferentials: DiagnosisExtraDifferential[]
-  reasoning: { rating: Rating; comment: string }
-  nextSteps: string[]
-  expected: {
-    diagnosis: string
-    differentials: string[]
-    teachingPoint: string
-  }
-}
 
 export function differentialId(index: number): string {
   return `d${index + 1}`

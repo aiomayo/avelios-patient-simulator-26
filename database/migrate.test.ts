@@ -8,7 +8,7 @@ import { MEDICATIONS } from '../engine/config/medications'
 import type { AvatarRig } from '../engine/schemas/avatar'
 import { type Database, openDatabase } from './client'
 import { seedMedications } from './medications'
-import { MIGRATIONS_FOLDER, migrateDatabase } from './migrate'
+import { ensurePersonaFactTransparency, MIGRATIONS_FOLDER, migrateDatabase } from './migrate'
 import { listPersonas, savePersona } from './personas'
 
 const journal = JSON.parse(
@@ -72,6 +72,7 @@ it('moves seed personas to their own models and others off the deleted ones', ()
 
   try {
     migrateOnly(database, folder, (tag) => tag !== '0007_unique-avatar-models')
+    ensurePersonaFactTransparency(database)
     seedMedications(database, MEDICATIONS)
     for (const persona of PATIENT_CASES) {
       savePersona(database, {
@@ -92,6 +93,9 @@ it('moves seed personas to their own models and others off the deleted ones', ()
     })
 
     migrateDatabase(database)
+
+    const lineColumns = database.$client.prepare("PRAGMA table_info('persona_line')").all() as Array<{ name: string }>
+    expect(lineColumns.some((column) => column.name === 'transparency')).toBe(true)
 
     const avatars = Object.fromEntries(
       listPersonas(database).map(({ id, avatar }) => [id, `${avatar.model} ${avatar.rig}`]),

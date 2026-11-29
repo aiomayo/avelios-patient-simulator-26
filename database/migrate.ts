@@ -4,6 +4,14 @@ import type { Database } from './client'
 
 export const MIGRATIONS_FOLDER = resolve(process.cwd(), 'drizzle')
 
+export function ensurePersonaFactTransparency(database: Database): void {
+  const { $client } = database
+  const personaLineColumns = $client.prepare("PRAGMA table_info('persona_line')").all() as Array<{ name: string }>
+  if (personaLineColumns.length > 0 && personaLineColumns.some((column) => column.name === 'transparency') === false) {
+    $client.exec('ALTER TABLE persona_line ADD COLUMN transparency real NOT NULL DEFAULT 1')
+  }
+}
+
 export function migrateDatabase(database: Database): void {
   const migrations = readMigrationFiles({ migrationsFolder: MIGRATIONS_FOLDER })
   const { $client } = database
@@ -34,6 +42,8 @@ export function migrateDatabase(database: Database): void {
         for (const statement of migration.sql) $client.exec(statement)
         record.run(migration.hash, migration.folderMillis)
       }
+
+      ensurePersonaFactTransparency(database)
     })
     .immediate()
 }

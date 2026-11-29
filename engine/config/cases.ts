@@ -75,14 +75,14 @@ export const PATIENT_CASES: PatientCase[] = [
       { text: 'You have pain in your chest.', transparency: 1 },
       {
         text: 'There is a little pain in your left arm too. You mention it when asked whether the pain goes anywhere else.',
-        transparency: 0.5,
+        transparency: 0.7,
       },
-      { text: 'You have high blood pressure.', transparency: 0.5 },
-      { text: 'You are overweight.', transparency: 0.5 },
-      { text: 'You take pills for your high blood pressure.', transparency: 0.5 },
+      { text: 'You have high blood pressure.', transparency: 0.9 },
+      { text: 'You are overweight.', transparency: 0.8 },
+      { text: 'You take pills for your high blood pressure.', transparency: 0.9 },
       {
         text: 'You smoked for 30 years but stopped. You are not proud of it: when first asked about smoking, you only say that you do not smoke. You admit the 30 years only if asked whether you ever smoked.',
-        transparency: 0,
+        transparency: 0.3,
       },
     ],
     concern:
@@ -190,10 +190,10 @@ export const PATIENT_CASES: PatientCase[] = [
       'Fairly friendly and you talk a normal amount. You are in mild pain but strongly play everything down and insist you are fine. You bring up the dizziness yourself.',
     facts: [
       { text: 'You feel dizzy.', transparency: 1 },
-      { text: 'Your head hurts.', transparency: 0.5 },
+      { text: 'Your head hurts.', transparency: 0.9 },
       {
         text: 'You had a crash on your bicycle. You only mention it when asked whether anything happened to you.',
-        transparency: 0.5,
+        transparency: 0.7,
       },
       {
         text: 'You fell onto your head in the crash and were not wearing a helmet. You are embarrassed about it: when first asked how you fell, you avoid the question. You admit it only if asked directly whether you hit your head or wore a helmet.',
@@ -306,11 +306,11 @@ export const PATIENT_CASES: PatientCase[] = [
       'Very talkative, a bit snappish and you sometimes drift off topic. You are in mild pain and exaggerate slightly. You keep coming back to your idea that it is Corona.',
     facts: [
       { text: 'You are convinced you have Corona and say so straight away.', transparency: 1 },
-      { text: 'You have no problems with your breathing.', transparency: 0.5 },
-      { text: 'You have diarrhoea.', transparency: 0.5 },
+      { text: 'You have no problems with your breathing.', transparency: 0.9 },
+      { text: 'You have diarrhoea.', transparency: 0.8 },
       {
         text: 'You had knee surgery two years ago. You do not like talking about it: you avoid the question at first and only mention it if asked again about operations.',
-        transparency: 0,
+        transparency: 0.2,
       },
       { text: 'You take no regular medicine.', transparency: 0.5 },
     ],
@@ -410,11 +410,11 @@ export const PATIENT_CASES: PatientCase[] = [
       'Friendly and you talk a normal amount. You are in mild discomfort and make it sound a little worse than it is. You bring up the dizziness yourself.',
     facts: [
       { text: 'You feel dizzy.', transparency: 1 },
-      { text: 'You have a headache.', transparency: 0.5 },
-      { text: 'Your head feels hot.', transparency: 0.5 },
+      { text: 'You have a headache.', transparency: 0.9 },
+      { text: 'Your head feels hot.', transparency: 0.8 },
       {
         text: 'Only your head feels hot. Your body feels normal. You only say this if asked directly whether the rest of you feels hot as well.',
-        transparency: 0.5,
+        transparency: 0.3,
       },
       {
         text: 'You drank several bottles of water because it was so hot. You mention this when asked what you drank.',
@@ -422,7 +422,7 @@ export const PATIENT_CASES: PatientCase[] = [
       },
       {
         text: 'You spent the whole day at the Bundesjugendspiele, the school sports day.',
-        transparency: 0.5,
+        transparency: 0.9,
       },
       {
         text: 'You were in the sun all day without a cap. You mention this when asked about sun or what you wore.',
@@ -525,16 +525,16 @@ export const PATIENT_CASES: PatientCase[] = [
       'Chatty and neither especially friendly nor unfriendly. You feel fine now and do not exaggerate. You bring up passing out yourself.',
     facts: [
       { text: 'You passed out.', transparency: 1 },
-      { text: 'You felt dizzy before you passed out.', transparency: 0.5 },
-      { text: 'You have diabetes.', transparency: 0.5 },
-      { text: 'You inject insulin and took it as usual today.', transparency: 0.5 },
+      { text: 'You felt dizzy before you passed out.', transparency: 0.9 },
+      { text: 'You have diabetes.', transparency: 0.9 },
+      { text: 'You inject insulin and took it as usual today.', transparency: 0.8 },
       {
         text: 'You passed out while playing football. You mention this when asked what you were doing.',
-        transparency: 0.5,
+        transparency: 0.7,
       },
       {
         text: 'You did not eat breakfast before you passed out. You avoid the question at first and only admit it if asked directly what you ate this morning.',
-        transparency: 0,
+        transparency: 0.3,
       },
     ],
     concern: 'You worry that your coach will not let you play any more.',
@@ -637,10 +637,10 @@ export const PATIENT_CASES: PatientCase[] = [
     facts: [
       { text: 'You have trouble moving your right arm.', transparency: 1 },
       { text: 'You have trouble speaking.', transparency: 1 },
-      { text: 'Your tongue feels numb.', transparency: 0.5 },
+      { text: 'Your tongue feels numb.', transparency: 0.9 },
       {
         text: 'When you hold your arms out in front of you and close your eyes, they do not stay in the same position. You mention this when asked about your arms in detail.',
-        transparency: 0.5,
+        transparency: 0.7,
       },
       {
         text: 'You feel dizzy. You only mention this when asked whether anything else feels wrong.',
@@ -648,7 +648,7 @@ export const PATIENT_CASES: PatientCase[] = [
       },
       {
         text: 'Your wife sent you to the doctor. You avoid saying so at first and only mention it if asked again why you came.',
-        transparency: 0,
+        transparency: 0.3,
       },
       {
         text: 'You have no other illnesses you know of and take no regular medicine.',

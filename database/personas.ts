@@ -1,7 +1,8 @@
 import { asc, count, eq, sql } from 'drizzle-orm'
 import type { BaseSQLiteDatabase } from 'drizzle-orm/sqlite-core'
+import { FACT_TRANSPARENCY } from '../engine/config/cases'
 import { isMedicationId } from '../engine/domain/medication'
-import type { PatientCase } from '../engine/schemas/case'
+import type { PatientCase, PatientFact } from '../engine/schemas/case'
 import type { CaseMedication } from '../engine/schemas/medication'
 import type { Database } from './client'
 import {
@@ -39,9 +40,9 @@ function toPersona(
   lines: LineRow[],
   medications: MedicationRow[],
 ): PatientCase {
-  const linesOf = (kind: LineKind) =>
-    lines.filter((line) => line.kind === kind).map((line) => line.text)
-  const vocabulary = linesOf('vocabulary')
+  const linesOf = (kind: LineKind) => lines.filter((line) => line.kind === kind)
+  const textsOf = (kind: Exclude<LineKind, 'fact'>) => linesOf(kind).map((line) => line.text)
+  const vocabulary = textsOf('vocabulary')
   return {
     id: row.id,
     name: row.name,
@@ -65,10 +66,13 @@ function toPersona(
     })),
     greeting: row.greeting,
     manner: row.manner,
-    facts: linesOf('fact'),
+    facts: linesOf('fact').map((line) => ({
+      text: line.text,
+      transparency: line.transparency ?? FACT_TRANSPARENCY.blank,
+    })),
     concern: row.concern,
     diagnosis: row.diagnosis,
-    differentials: linesOf('differential'),
+    differentials: textsOf('differential'),
     teachingPoint: row.teachingPoint,
     medications: toCaseMedications(medications),
     voice: row.voice,
@@ -137,8 +141,22 @@ function loadPersonas(database: Database, id?: string): PatientCase[] {
   )
 }
 
-function lineRows(personaId: string, kind: LineKind, texts: readonly string[]): LineRow[] {
-  return texts.map((text, position) => ({ personaId, kind, position, text }))
+function factRows(personaId: string, facts: readonly PatientFact[]): LineRow[] {
+  return facts.map(({ text, transparency }, position) => ({
+    personaId,
+    kind: 'fact',
+    position,
+    text,
+    transparency,
+  }))
+}
+
+function textRows(
+  personaId: string,
+  kind: Exclude<LineKind, 'fact'>,
+  texts: readonly string[],
+): LineRow[] {
+  return texts.map((text, position) => ({ personaId, kind, position, text, transparency: null }))
 }
 
 function writePersona(writer: Writer, persona: PatientCase): void {
@@ -197,9 +215,9 @@ function writePersona(writer: Writer, persona: PatientCase): void {
       .run()
   }
   const lines = [
-    ...lineRows(id, 'fact', facts),
-    ...lineRows(id, 'differential', differentials),
-    ...lineRows(id, 'vocabulary', vocabulary),
+    ...factRows(id, facts),
+    ...textRows(id, 'differential', differentials),
+    ...textRows(id, 'vocabulary', vocabulary),
   ]
   if (lines.length > 0) writer.insert(personaLines).values(lines).run()
   writeMedications(writer, id, medications)

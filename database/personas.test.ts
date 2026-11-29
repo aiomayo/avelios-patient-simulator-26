@@ -51,7 +51,7 @@ describe('savePersona', () => {
       ...withoutVocabulary,
       name: 'Edited Name',
       avatar: { ...first.avatar, mood: 'sad' },
-      facts: ['only fact'],
+      facts: [{ text: 'only fact', transparency: 0.5 }],
       differentials: [],
       vitals: first.vitals.slice(0, 1).map((vital) => ({ ...vital, indicated: !vital.indicated })),
       checklist: [{ id: 'greet', category: 'rapport', label: 'Greets the patient' }],
@@ -75,7 +75,9 @@ describe('savePersona', () => {
   it('writes nothing when a value breaks a constraint', () => {
     savePersona(database, first)
 
-    expect(() => savePersona(database, { ...first, age: 0, facts: ['changed'] })).toThrow()
+    expect(() =>
+      savePersona(database, { ...first, age: 0, facts: [{ text: 'changed', transparency: 0.5 }] }),
+    ).toThrow()
     expect(findPersona(database, first.id)).toEqual(first)
   })
 

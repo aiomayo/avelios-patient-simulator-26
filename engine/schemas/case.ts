@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { InstrumentIdSchema } from './instrument'
 import { AvatarSchema } from './avatar'
+import { UNIT_RANGE } from '../config/defaults'
 import { MEDICATION_LIMITS } from '../config/medications'
 import { CaseMedicationSchema } from './medication'
 
@@ -23,6 +24,13 @@ export const ChecklistItemSchema = z.object({
   category: ChecklistCategorySchema,
   label: z.string().min(1),
   showInInterview: z.boolean().optional(),
+})
+
+export const TransparencySchema = z.number().min(UNIT_RANGE.min).max(UNIT_RANGE.max)
+
+export const PatientFactSchema = z.object({
+  text: z.string().min(1),
+  transparency: TransparencySchema,
 })
 
 export const VitalSchema = z.object({
@@ -57,7 +65,7 @@ export const PatientCaseSchema = CaseSummarySchema.extend({
   vitals: z.array(VitalSchema),
   greeting: z.string().min(1),
   manner: z.string().min(1),
-  facts: z.array(z.string().min(1)).min(1),
+  facts: z.array(PatientFactSchema).min(1),
   concern: z.string().min(1),
   diagnosis: z.string().min(1),
   differentials: z.array(z.string().min(1)),
@@ -78,6 +86,7 @@ export const CaseAdmissionSchema = PatientCaseSchema.pick({
 
 export type ChecklistCategory = z.infer<typeof ChecklistCategorySchema>
 export type ChecklistItem = z.infer<typeof ChecklistItemSchema>
+export type PatientFact = z.infer<typeof PatientFactSchema>
 export type Vital = z.infer<typeof VitalSchema>
 export type CaseSummary = z.infer<typeof CaseSummarySchema>
 export type CaseAdmission = z.infer<typeof CaseAdmissionSchema>

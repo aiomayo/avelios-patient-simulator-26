@@ -454,7 +454,7 @@ export const PATIENT_CASES: PatientCase[] = [
     setting: 'Emergency department',
     complaint: 'Passed out',
     quote: 'I passed out. One moment I was fine, then I was on the ground.',
-    triageNote: 'Collapsed while playing football. Awake and talking now. Known diabetic.',
+    triageNote: 'Collapsed while playing football. Awake and talking now.',
     vitals: [
       {
         instrument: 'pulse',

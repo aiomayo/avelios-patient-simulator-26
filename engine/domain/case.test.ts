@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { PATIENT_CASES } from '~engine/config/cases'
-import { toCaseSummary } from '~engine/domain/case'
-import { PatientCaseSchema } from '~engine/schemas/case'
+import { toCaseAdmission, toCaseSummary } from '~engine/domain/case'
+import { CaseAdmissionSchema, PatientCaseSchema } from '~engine/schemas/case'
 import { INSTRUMENT_IDS } from '~engine/schemas/instrument'
 
 describe('patient cases', () => {
@@ -29,6 +29,26 @@ describe('patient cases', () => {
   })
 })
 
+describe('toCaseAdmission', () => {
+  it('exposes only the presenting complaint, triage note and checked background items', () => {
+    const patientCase = {
+      ...PATIENT_CASES[0]!,
+      checklist: PATIENT_CASES[0]!.checklist.map((item) => ({
+        ...item,
+        showInInterview: item.category !== 'background' || item.id === 'meds',
+      })),
+    }
+    const admission = toCaseAdmission(patientCase)
+    expect(CaseAdmissionSchema.parse(admission)).toEqual(admission)
+    expect(admission).toEqual({
+      complaint: patientCase.complaint,
+      triageNote: patientCase.triageNote,
+      background: ['Medication and allergies'],
+    })
+    expect(toCaseAdmission(PATIENT_CASES[0]!).background).toEqual([])
+  })
+})
+
 describe('toCaseSummary', () => {
   it('keeps the id and avatar of each case', () => {
     for (const patientCase of PATIENT_CASES) {
@@ -45,6 +65,7 @@ describe('toCaseSummary', () => {
         'complaint',
         'quote',
         'triageNote',
+        'background',
         'vitals',
         'diagnosis',
         'differentials',

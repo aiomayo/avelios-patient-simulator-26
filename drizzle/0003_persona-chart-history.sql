@@ -1,0 +1,1 @@
+ALTER TABLE `persona` ADD `chart_history` text;

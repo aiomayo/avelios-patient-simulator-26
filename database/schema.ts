@@ -89,6 +89,7 @@ export const personaChecklistItems = sqliteTable(
     itemId: text('item_id').notNull(),
     category: text({ enum: CHECKLIST_CATEGORIES }).notNull(),
     label: text().notNull(),
+    showInInterview: integer('show_in_interview', { mode: 'boolean' }).notNull().default(false),
   },
   (table) => [
     primaryKey({ columns: [table.personaId, table.position] }),

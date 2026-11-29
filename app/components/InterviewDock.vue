@@ -5,6 +5,15 @@
   >
     <p class="sr-only" role="status">{{ announcement }}</p>
 
+    <Transition name="patient-file">
+      <InterviewPatientFile
+        v-if="fileOpen && !confirming"
+        :patient="patient"
+        :readings="readings"
+        @close="closeFile"
+      />
+    </Transition>
+
     <button
       v-if="audioBlocked"
       type="button"
@@ -80,6 +89,21 @@
         </button>
       </UTooltip>
 
+      <UTooltip text="Patient file">
+        <button
+          ref="fileTrigger"
+          type="button"
+          class="kit focus-ring mr-1 grid size-12 place-items-center rounded-full"
+          :class="{ 'bg-wash text-patient': fileOpen }"
+          aria-label="Patient file"
+          aria-controls="interview-patient-file"
+          :aria-expanded="fileOpen"
+          @click="fileOpen = !fileOpen"
+        >
+          <UIcon name="i-lucide-clipboard-list" class="size-5" />
+        </button>
+      </UTooltip>
+
       <UTooltip text="End consultation" :kbds="['E']">
         <button type="button" class="button-ink focus-ring h-12 px-5" @click="emit('requestEnd')">
           End
@@ -91,9 +115,11 @@
 
 <script setup lang="ts">
 import { INSTRUMENTS } from '~engine/config/instruments'
+import type { CaseSummary } from '~engine/schemas/case'
 import type { InstrumentId, Reading } from '~engine/schemas/instrument'
 
 const props = defineProps<{
+  patient: CaseSummary
   readings: Reading[]
   measuring: InstrumentId | null
   muted: boolean
@@ -118,6 +144,8 @@ const dock = ref<HTMLElement | null>(null)
 const kit = ref<HTMLElement | null>(null)
 const mic = ref<HTMLElement | null>(null)
 const confirm = ref<HTMLElement | null>(null)
+const fileTrigger = useTemplateRef<HTMLButtonElement>('fileTrigger')
+const fileOpen = ref(false)
 useLevelVar(mic, props.studentLevel)
 
 const kitLabel = computed(() => {
@@ -141,8 +169,16 @@ function closeOnOutside(event: PointerEvent) {
   kitOpen.value = false
 }
 
+async function closeFile() {
+  fileOpen.value = false
+  await nextTick()
+  const target = fileTrigger.value ?? dock.value?.querySelector<HTMLButtonElement>('button')
+  target?.focus({ preventScroll: true })
+}
+
 watch(confirming, async (open) => {
   if (!open) return
+  fileOpen.value = false
   await nextTick()
   confirm.value?.focus()
 })
@@ -179,8 +215,27 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', closeOnOutside
   background: var(--wash);
 }
 
+.patient-file-enter-active,
+.patient-file-leave-active {
+  transition:
+    transform 0.45s var(--ease-glide),
+    opacity 0.25s ease-out;
+}
+
+.patient-file-leave-active {
+  pointer-events: none;
+}
+
+.patient-file-enter-from,
+.patient-file-leave-to {
+  opacity: 0;
+  transform: translateY(100%);
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .kit {
+  .kit,
+  .patient-file-enter-active,
+  .patient-file-leave-active {
     transition: none;
   }
 }

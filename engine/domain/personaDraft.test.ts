@@ -168,6 +168,28 @@ describe('checklistWithIds', () => {
 })
 
 describe('applyPersonaEdit', () => {
+  it('only keeps interview visibility on background items retained by the edit', () => {
+    const draft = seeded()
+    draft.checklist = draft.checklist.map((item) =>
+      item.id === 'meds' ? { ...item, showInInterview: true } : item,
+    )
+
+    const { next } = applyPersonaEdit(draft, {
+      changed: ['checklist'],
+      persona: fromDraft(draft, {
+        checklist: [
+          { category: 'background', label: 'Asks about travel' },
+          { category: 'background', label: 'Medication and allergies' },
+        ],
+      }),
+      note: 'Updated the checklist',
+    })
+
+    expect(next.checklist.filter((item) => item.showInInterview).map(({ id }) => id)).toEqual([
+      'meds',
+    ])
+  })
+
   it('changes only the listed fields and never the id or model', () => {
     const draft = seeded()
     const { next, changed } = applyPersonaEdit(draft, {

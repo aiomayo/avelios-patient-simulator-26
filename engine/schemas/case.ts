@@ -22,6 +22,7 @@ export const ChecklistItemSchema = z.object({
   id: z.string().min(1),
   category: ChecklistCategorySchema,
   label: z.string().min(1),
+  showInInterview: z.boolean().optional(),
 })
 
 export const VitalSchema = z.object({
@@ -63,8 +64,16 @@ export const PatientCaseSchema = CaseSummarySchema.extend({
   checklist: z.array(ChecklistItemSchema).min(1),
 })
 
+export const CaseAdmissionSchema = PatientCaseSchema.pick({
+  complaint: true,
+  triageNote: true,
+}).extend({
+  background: z.array(z.string().min(1)),
+})
+
 export type ChecklistCategory = z.infer<typeof ChecklistCategorySchema>
 export type ChecklistItem = z.infer<typeof ChecklistItemSchema>
 export type Vital = z.infer<typeof VitalSchema>
 export type CaseSummary = z.infer<typeof CaseSummarySchema>
+export type CaseAdmission = z.infer<typeof CaseAdmissionSchema>
 export type PatientCase = z.infer<typeof PatientCaseSchema>

@@ -70,6 +70,22 @@ describe('savePersona', () => {
     expect(() => savePersona(database, { ...first, age: 0, facts: ['changed'] })).toThrow()
     expect(findPersona(database, first.id)).toEqual(first)
   })
+
+  it('stores and clears interview visibility on individual background checklist items', () => {
+    const edited: PatientCase = {
+      ...first,
+      checklist: first.checklist.map((item) =>
+        item.id === 'meds' ? { ...item, showInInterview: true } : item,
+      ),
+    }
+
+    savePersona(database, edited)
+    expect(findPersona(database, first.id)).toEqual(edited)
+    expect(edited.checklist.find((item) => item.id === 'meds')?.showInInterview).toBe(true)
+
+    savePersona(database, first)
+    expect(findPersona(database, first.id)).toEqual(first)
+  })
 })
 
 describe('removePersona', () => {

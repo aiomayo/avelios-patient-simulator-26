@@ -73,7 +73,12 @@ function toPersona(
     medications: toCaseMedications(medications),
     voice: row.voice,
     ...(vocabulary.length > 0 && { vocabulary }),
-    checklist: checklist.map(({ itemId, category, label }) => ({ id: itemId, category, label })),
+    checklist: checklist.map(({ itemId, category, label, showInInterview }) => ({
+      id: itemId,
+      category,
+      label,
+      ...(showInInterview && { showInInterview }),
+    })),
   }
 }
 
@@ -177,12 +182,13 @@ function writePersona(writer: Writer, persona: PatientCase): void {
     writer
       .insert(personaChecklistItems)
       .values(
-        checklist.map(({ id: itemId, category, label }, position) => ({
+        checklist.map(({ id: itemId, category, label, showInInterview }, position) => ({
           personaId: id,
           position,
           itemId,
           category,
           label,
+          showInInterview: category === 'background' && showInInterview === true,
         })),
       )
       .run()

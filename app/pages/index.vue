@@ -1,6 +1,6 @@
 <template>
   <div class="mx-auto max-w-5xl px-5 pt-32 pb-16 sm:px-8 sm:pt-40">
-    <HomeIntro v-if="!introFinished" @finish="introFinished = true" />
+    <HomeIntro ref="intro" :start-on-mount="!introFinished" @finish="introFinished = true" />
 
     <button
       type="button"
@@ -8,7 +8,7 @@
       aria-label="Replay intro"
       @pointerenter="turnDisc"
       @pointerleave="turnDisc"
-      @click="introFinished = false"
+      @click="intro?.start()"
     >
       <img ref="disc" src="/intro-disc.webp" width="850" height="850" alt="" />
     </button>
@@ -55,6 +55,7 @@
 import { APP_NAME } from '~shared/constants'
 
 const introFinished = useState('home-intro-finished', () => false)
+const intro = useTemplateRef('intro')
 const { data: cases, error, refresh } = await useFetch('/api/cases')
 const disc = useTemplateRef<HTMLImageElement>('disc')
 let discAnimation: Animation | undefined

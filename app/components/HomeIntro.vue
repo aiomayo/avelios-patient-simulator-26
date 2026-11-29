@@ -2,11 +2,13 @@
   <dialog
     ref="dialog"
     class="home-intro"
-    :class="{ playing }"
+    :class="{ playing, leaving }"
+    :style="{ '--intro-exit-duration': `${EXIT_DURATION}ms` }"
     aria-label="Avelios Patient Simulator 26 intro"
     @animationend.self="skip"
-    @close="emit('finish')"
+    @cancel.prevent="skip"
   >
+    <audio ref="music" src="/intro-music.mp3" preload="auto" @playing="musicStarted" />
     <button type="button" class="intro-skip" aria-label="Skip intro" @click="skip">
       <span class="intro-art" aria-hidden="true">
         <img ref="disc" class="intro-disc" src="/intro-disc.webp" width="850" height="850" alt="" />
@@ -21,42 +23,113 @@
         />
       </span>
     </button>
+    <button
+      v-if="soundBlocked && !leaving"
+      type="button"
+      class="intro-sound focus-ring"
+      aria-label="Play intro music"
+      title="Play intro music"
+      @click="playMusic"
+    >
+      <UIcon name="i-lucide-volume-2" class="size-5" />
+    </button>
   </dialog>
 </template>
 
 <script setup lang="ts">
+const props = defineProps<{ startOnMount: boolean }>()
 const emit = defineEmits<{ finish: [] }>()
+
+const EXIT_DURATION = 700
+const SILENT_DURATION = 3300
 
 const dialog = useTemplateRef<HTMLDialogElement>('dialog')
 const cover = useTemplateRef<HTMLImageElement>('cover')
 const disc = useTemplateRef<HTMLImageElement>('disc')
+const music = useTemplateRef<HTMLAudioElement>('music')
 const playing = ref(false)
+const leaving = ref(false)
+const soundBlocked = ref(false)
+let musicPlaying = false
+let run = 0
 let imageTimeout: ReturnType<typeof setTimeout> | undefined
+let exitTimeout: ReturnType<typeof setTimeout> | undefined
 
-function skip() {
-  dialog.value?.close()
+function scheduleExit() {
+  clearTimeout(exitTimeout)
+  if (!playing.value || leaving.value) return
+  const track = music.value
+  const remaining =
+    musicPlaying && track && Number.isFinite(track.duration)
+      ? (track.duration - track.currentTime) * 1000
+      : SILENT_DURATION
+  exitTimeout = setTimeout(() => (leaving.value = true), Math.max(0, remaining - EXIT_DURATION))
 }
 
-onMounted(async () => {
+function playMusic() {
+  const started = run
+  void music.value?.play().catch((error: unknown) => {
+    if (started === run && error instanceof DOMException && error.name === 'NotAllowedError') {
+      soundBlocked.value = true
+    }
+  })
+}
+
+function musicStarted() {
+  musicPlaying = true
+  soundBlocked.value = false
+  scheduleExit()
+}
+
+function reset() {
+  run += 1
+  clearTimeout(imageTimeout)
+  clearTimeout(exitTimeout)
+  const track = music.value
+  track?.pause()
+  if (track && track.currentTime > 0) track.currentTime = 0
+  playing.value = false
+  leaving.value = false
+  soundBlocked.value = false
+  musicPlaying = false
+}
+
+function skip() {
+  reset()
+  dialog.value?.close()
+  emit('finish')
+}
+
+async function start() {
   const modal = dialog.value
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !modal) {
     emit('finish')
     return
   }
+  if (modal.open) return
 
+  const started = ++run
   modal.showModal()
   imageTimeout = setTimeout(skip, 1500)
+  playMusic()
   try {
     await Promise.all([cover.value?.decode(), disc.value?.decode()])
-    if (modal.open) playing.value = true
+    if (started !== run) return
+    playing.value = true
+    scheduleExit()
   } catch {
-    skip()
+    if (started === run) skip()
   } finally {
-    clearTimeout(imageTimeout)
+    if (started === run) clearTimeout(imageTimeout)
   }
+}
+
+onMounted(() => {
+  if (props.startOnMount) void start()
 })
 
-onBeforeUnmount(() => clearTimeout(imageTimeout))
+onBeforeUnmount(reset)
+defineExpose({ start })
 </script>
 
 <style scoped>
@@ -65,7 +138,6 @@ onBeforeUnmount(() => clearTimeout(imageTimeout))
 }
 
 .home-intro {
-  --intro-duration: 3.3s;
   --cover-height: min(64svh, 59vw, 34rem);
   --cover-offset: -31.5%;
   --disc-offset: 36.3%;
@@ -124,57 +196,75 @@ onBeforeUnmount(() => clearTimeout(imageTimeout))
   outline-offset: -0.5rem;
 }
 
-.playing {
-  animation: reveal-home var(--intro-duration) ease both;
+.intro-sound {
+  position: absolute;
+  right: max(1.25rem, env(safe-area-inset-right));
+  bottom: max(1.25rem, env(safe-area-inset-bottom));
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  place-items: center;
+  border: 1px solid var(--paper-rule);
+  border-radius: 50%;
+  background: var(--paper-shade);
+  color: var(--paper-ink);
+  cursor: pointer;
+}
+
+.intro-sound:hover {
+  background: var(--paper-rule);
+}
+
+.leaving {
+  animation: reveal-home var(--intro-exit-duration) ease both;
+}
+
+.leaving .intro-art {
+  animation: hide-art var(--intro-exit-duration) var(--ease-glide) both;
 }
 
 .playing .intro-cover {
-  animation: slide-cover var(--intro-duration) var(--ease-glide) both;
+  animation: slide-cover 1.22s var(--ease-glide) 0.56s both;
 }
 
 .playing .intro-disc {
-  animation: slide-disc var(--intro-duration) var(--ease-glide) both;
+  animation: slide-disc 1.22s var(--ease-glide) 0.56s both;
 }
 
 @keyframes slide-cover {
-  0%,
-  17% {
+  from {
     transform: translateX(0);
   }
-  54%,
-  77% {
+  to {
     transform: translateX(var(--cover-offset));
-  }
-  100% {
-    transform: translate(var(--cover-offset), var(--exit-drop));
   }
 }
 
 @keyframes slide-disc {
-  0%,
-  17% {
+  0% {
     transform: translateX(0) rotate(0deg);
     opacity: 0;
   }
-  24% {
+  19% {
     opacity: 1;
   }
-  54%,
-  77% {
-    transform: translateX(var(--disc-offset)) rotate(var(--disc-stop-angle));
-  }
   100% {
-    transform: translate(var(--disc-offset), var(--exit-drop)) rotate(var(--disc-stop-angle));
+    transform: translateX(var(--disc-offset)) rotate(var(--disc-stop-angle));
     opacity: 1;
   }
 }
 
+@keyframes hide-art {
+  to {
+    transform: translateY(var(--exit-drop));
+  }
+}
+
 @keyframes reveal-home {
-  0%,
-  80% {
+  from {
     opacity: 1;
   }
-  100% {
+  to {
     opacity: 0;
   }
 }

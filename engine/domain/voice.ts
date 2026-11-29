@@ -46,6 +46,7 @@ export interface SpeechConfig {
 export interface VoiceConfig extends SpeechConfig {
   llm: LlmConfig
   avatarControl: boolean
+  cameraControl: boolean
 }
 
 export interface TurnHandling {
@@ -145,6 +146,7 @@ export function resolveVoiceConfig(env: Env, host?: SpeechHost): VoiceConfig {
     ...toSpeechConfig(parsed, host),
     llm,
     avatarControl: parsed.AVATAR_CONTROL ?? llm.provider === 'anthropic',
+    cameraControl: llm.provider === 'anthropic' && (parsed.CAMERA_CONTROL ?? true),
   }
 }
 

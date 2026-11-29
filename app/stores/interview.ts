@@ -47,6 +47,9 @@ export const useInterviewStore = defineStore('interview', () => {
   const muted = ref(false)
   const studentSpeaking = ref(false)
   const audioBlocked = ref(false)
+  const cameraOn = ref(false)
+  const cameraAvailable = ref(false)
+  const snapshotAt = ref<number | null>(null)
   const startedAt = ref<number | null>(null)
   const durationMs = ref(0)
   const failure = ref<InterviewFailure | null>(null)
@@ -80,6 +83,9 @@ export const useInterviewStore = defineStore('interview', () => {
     muted.value = false
     studentSpeaking.value = false
     audioBlocked.value = false
+    cameraOn.value = false
+    cameraAvailable.value = false
+    snapshotAt.value = null
     startedAt.value = null
     durationMs.value = 0
     failure.value = null
@@ -277,6 +283,9 @@ export const useInterviewStore = defineStore('interview', () => {
     muted,
     studentSpeaking,
     audioBlocked,
+    cameraOn,
+    cameraAvailable,
+    snapshotAt,
     startedAt,
     durationMs,
     failure,

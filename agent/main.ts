@@ -52,7 +52,15 @@ import {
 } from '~engine'
 import { getDatabase } from '~database/client'
 import { findPersona } from '~database/personas'
-import { APP_NAME, BODY_RPC_METHOD, CASE_ATTRIBUTE, DEBUG_TOPIC } from '~shared/constants'
+import {
+  APP_NAME,
+  BODY_RPC_METHOD,
+  CAMERA_ATTRIBUTE,
+  CASE_ATTRIBUTE,
+  DEBUG_TOPIC,
+} from '~shared/constants'
+import { createCameraFeed } from './camera'
+import { type SnapshotStore, attachSnapshots, createLookTool, createSpeechTracker } from './look'
 import { SpeechTTS } from './speechTts'
 import { warmOllama, warmSpeech } from './warmup'
 
@@ -92,23 +100,36 @@ type AnthropicChat = Parameters<anthropic.LLM['chat']>[0]
 
 class EffortLLM extends anthropic.LLM {
   readonly #effort: string
+  readonly #snapshots: SnapshotStore
 
-  constructor(options: ConstructorParameters<typeof anthropic.LLM>[0], effort: string) {
+  constructor(
+    options: ConstructorParameters<typeof anthropic.LLM>[0],
+    effort: string,
+    snapshots: SnapshotStore,
+  ) {
     super(options)
     this.#effort = effort
+    this.#snapshots = snapshots
   }
 
   override chat(options: AnthropicChat) {
     const extraKwargs = { ...options.extraKwargs, output_config: { effort: this.#effort } }
     return super.chat({ ...options, extraKwargs })
   }
+
+  protected override _buildAnthropicContext(chatCtx: llm.ChatContext) {
+    const context = super._buildAnthropicContext(chatCtx)
+    attachSnapshots(context.messages, chatCtx, this.#snapshots)
+    return context
+  }
 }
 
-function createLlm(llm: LlmConfig) {
+function createLlm(llm: LlmConfig, snapshots: SnapshotStore) {
   if (llm.provider === 'anthropic') {
     return new EffortLLM(
       { model: llm.model, apiKey: llm.apiKey, maxTokens: llm.maxReplyTokens },
       llm.effort,
+      snapshots,
     )
   }
   return new openai.LLM({
@@ -305,7 +326,11 @@ export default defineAgent({
       scheduleRelease()
     }
 
-    const tools = config.avatarControl
+    const snapshots: SnapshotStore = new Map()
+    const speech = createSpeechTracker()
+    const camera = config.cameraControl ? createCameraFeed(ctx.room, participant.identity) : null
+
+    const bodyTools = config.avatarControl
       ? {
           [BODY_TOOL_NAME]: llm.tool({
             description: BODY_TOOL_DESCRIPTION,
@@ -323,6 +348,18 @@ export default defineAgent({
         }
       : undefined
 
+    const cameraTools = camera
+      ? createLookTool({
+          room: ctx.room,
+          camera,
+          snapshots,
+          speech: speech.current,
+          publishDebug,
+        })
+      : undefined
+
+    const tools = bodyTools || cameraTools ? { ...bodyTools, ...cameraTools } : undefined
+
     const vocabulary = buildSttVocabulary(patientCase)
     const speechVoice = resolveTtsVoice(config.tts, patientCase?.voice)
     const turn = resolveTurnHandling()
@@ -331,7 +368,7 @@ export default defineAgent({
     const session = new voice.AgentSession({
       vad: new inference.VAD(),
       stt: createStt(config.stt, vocabulary),
-      llm: createLlm(config.llm),
+      llm: createLlm(config.llm, snapshots),
       tts: createTts(config.tts, speechVoice),
       turnHandling: {
         turnDetection: new inference.TurnDetector(turn.turnDetector),
@@ -357,6 +394,8 @@ export default defineAgent({
       if (reply) publishDebug(reply)
     })
 
+    session.on(voice.AgentSessionEventTypes.UserStateChanged, speech.update)
+
     session.on(voice.AgentSessionEventTypes.Error, ({ error }) => {
       const cause: unknown = 'error' in error ? error.error : error
       const message = cause instanceof Error ? cause.message : String(cause)
@@ -371,6 +410,7 @@ export default defineAgent({
 
     session.on(voice.AgentSessionEventTypes.Close, ({ reason, error }) => {
       clearTimeout(releaseTimer)
+      camera?.close()
       log().info(`session closed: ${reason}`)
       if (!error) return
       publishDebug({
@@ -381,6 +421,12 @@ export default defineAgent({
       })
     })
 
+    if (camera) {
+      await ctx.room.localParticipant
+        ?.setAttributes({ [CAMERA_ATTRIBUTE]: 'on' })
+        .catch((error: unknown) => log().warn({ error }, 'camera attribute not set'))
+    }
+
     await session.start({
       agent: new PatientAgent(
         {
@@ -388,6 +434,7 @@ export default defineAgent({
             ? buildPatientInstructions(patientCase, {
                 body: config.avatarControl ? bodyState.body : undefined,
                 soundTags: config.tts.soundTags,
+                camera: config.cameraControl,
               })
             : defaultPatientInstructions(config.tts.soundTags),
           tools,

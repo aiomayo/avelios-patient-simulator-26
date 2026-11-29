@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { DEBUG_MAX_ERRORS, DEBUG_MAX_MOVES, DEBUG_MAX_TURNS } from '~engine/config/debug'
+import {
+  DEBUG_MAX_ERRORS,
+  DEBUG_MAX_LOOKS,
+  DEBUG_MAX_MOVES,
+  DEBUG_MAX_TURNS,
+} from '~engine/config/debug'
 import { initialBody, moveBody, startBody } from '~engine/domain/avatar'
 import {
   EMPTY_DEBUG_STATE,
@@ -300,6 +305,20 @@ describe('body debug messages', () => {
     expect(state.moveCount).toBe(DEBUG_MAX_MOVES + 3)
   })
 
+  it(`keeps the last ${DEBUG_MAX_LOOKS} webcam looks and keeps counting`, () => {
+    let state = EMPTY_DEBUG_STATE
+    for (let i = 0; i < DEBUG_MAX_LOOKS + 2; i++) {
+      state = applyDebugMessage(state, { kind: 'look', reason: ' copy the pose ', photos: 3 })
+    }
+    expect(state.looks).toHaveLength(DEBUG_MAX_LOOKS)
+    expect(state.looks.at(-1)).toEqual({
+      index: DEBUG_MAX_LOOKS + 2,
+      reason: 'copy the pose',
+      photos: 3,
+    })
+    expect(state.lookCount).toBe(DEBUG_MAX_LOOKS + 2)
+  })
+
   it('counts idle motions the renderer makes on its own', () => {
     let state = applyDebugMessage(EMPTY_DEBUG_STATE, { kind: 'idle', motion: 'glance' })
     state = applyDebugMessage(state, { kind: 'idle', motion: 'glance' })
@@ -327,7 +346,12 @@ describe('body debug messages', () => {
       persona,
     })
     state = applyDebugMessage(state, { kind: 'pipeline', pipeline, runtime })
-    expect(state.persona).toEqual({ mood: 'fear', manner: 'Anxious.', bodyControl: true })
+    expect(state.persona).toEqual({
+      mood: 'fear',
+      manner: 'Anxious.',
+      bodyControl: true,
+      cameraControl: true,
+    })
   })
 })
 
@@ -337,6 +361,7 @@ describe('describePersona', () => {
       mood: 'neutral',
       manner: undefined,
       bodyControl: false,
+      cameraControl: false,
     })
   })
 })

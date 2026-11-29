@@ -315,6 +315,10 @@ export function useSimulatedInterview(hold?: string): InterviewDriver {
     store.muted = muted
   }
 
+  async function setCamera(on: boolean) {
+    store.cameraOn = on
+  }
+
   async function sendText(text: string) {
     typed += 1
     const turn = typed
@@ -346,10 +350,12 @@ export function useSimulatedInterview(hold?: string): InterviewDriver {
     start,
     stop,
     setMuted,
+    setCamera,
     sendText,
     resumeAudio,
     patientLevel: () => level('patient'),
     studentLevel: () => level('student'),
     patientTrack: shallowRef(null),
+    studentVideo: shallowRef(null),
   }
 }

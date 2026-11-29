@@ -1,6 +1,6 @@
 import type { Participant, Room } from 'livekit-client'
 import { BodyMoveSchema } from '~engine/schemas/avatar'
-import { BODY_RPC_METHOD, DEBUG_TOPIC } from '~shared/constants'
+import { BODY_RPC_METHOD, CAMERA_ATTRIBUTE, DEBUG_TOPIC, SNAPSHOT_TOPIC } from '~shared/constants'
 import type { LiveKitTokenResponse } from '~shared/types'
 
 type LiveKit = typeof import('livekit-client')
@@ -26,6 +26,14 @@ function hostOf(url: string): string {
   }
 }
 
+function cameraProblem(error: unknown): string {
+  if (error instanceof Error && error.name === 'NotAllowedError') {
+    return 'Allow camera access in your browser to show yourself to the patient.'
+  }
+  if (error instanceof Error && error.name === 'NotFoundError') return 'No camera was found.'
+  return error instanceof Error ? error.message : 'The camera could not start.'
+}
+
 function toFailure(error: unknown): InterviewFailure {
   if (error instanceof Error) {
     if (error.name === 'NotAllowedError') return { kind: 'mic-denied' }
@@ -39,15 +47,18 @@ function toFailure(error: unknown): InterviewFailure {
 export function useInterviewRoom(): InterviewDriver {
   const store = useInterviewStore()
   const debug = useDebugStore()
+  const toast = useToast()
   let livekit: Promise<LiveKit> | null = null
   let room: Room | null = null
   let micReady = false
+  let cameraBusy = false
   let stopped = false
   let phaseBeforeReconnect: InterviewPhase = 'live'
   let patientMeter: Meter | null = null
   let studentMeter: Meter | null = null
   const audioElements = new Set<HTMLMediaElement>()
   const patientTrack = shallowRef<MediaStreamTrack | null>(null)
+  const studentVideo = shallowRef<MediaStreamTrack | null>(null)
 
   function load() {
     livekit ??= import('livekit-client').catch((error: unknown) => {
@@ -67,6 +78,7 @@ export function useInterviewRoom(): InterviewDriver {
 
   function syncPatient(participant: Participant) {
     if (!participant.isAgent) return
+    store.cameraAvailable = participant.attributes[CAMERA_ATTRIBUTE] === 'on'
     const state = participant.attributes[AGENT_STATE_ATTRIBUTE]
     if (!isPatientState(state)) return
     store.setPatientState(state)
@@ -78,6 +90,8 @@ export function useInterviewRoom(): InterviewDriver {
     patientMeter = null
     studentMeter = null
     patientTrack.value = null
+    studentVideo.value = null
+    store.cameraOn = false
     for (const element of audioElements) element.remove()
     audioElements.clear()
     await Promise.allSettled(meters.map((meter) => meter?.cleanup()))
@@ -184,6 +198,15 @@ export function useInterviewRoom(): InterviewDriver {
       }
     })
 
+    next.registerTextStreamHandler(SNAPSHOT_TOPIC, async (reader) => {
+      try {
+        await reader.readAll()
+        store.snapshotAt = Date.now()
+      } catch (error) {
+        if (!stopped) console.warn('Snapshot notice ended early', error)
+      }
+    })
+
     next.registerRpcMethod(BODY_RPC_METHOD, async ({ payload }) => {
       let data: unknown
       try {
@@ -255,6 +278,35 @@ export function useInterviewRoom(): InterviewDriver {
     }
   }
 
+  async function setCamera(on: boolean) {
+    const current = room
+    if (!current || cameraBusy) return
+    cameraBusy = true
+    store.cameraOn = on
+    try {
+      const { Track, VideoPresets } = await load()
+      await current.localParticipant.setCameraEnabled(on, {
+        resolution: VideoPresets.h540.resolution,
+      })
+      if (room !== current) return
+      const camera = current.localParticipant.getTrackPublication(Track.Source.Camera)
+      studentVideo.value = on ? (camera?.videoTrack?.mediaStreamTrack ?? null) : null
+    } catch (error) {
+      store.cameraOn = false
+      studentVideo.value = null
+      if (stopped || room !== current) return
+      toast.add({
+        title: 'Camera is off',
+        description: cameraProblem(error),
+        color: 'warning',
+        icon: 'i-lucide-video-off',
+      })
+      await current.localParticipant.setCameraEnabled(false).catch(() => undefined)
+    } finally {
+      cameraBusy = false
+    }
+  }
+
   async function sendText(text: string) {
     if (!room) throw new Error('Not connected')
     await room.localParticipant.sendText(text, { topic: CHAT_TOPIC })
@@ -281,10 +333,12 @@ export function useInterviewRoom(): InterviewDriver {
     start,
     stop,
     setMuted,
+    setCamera,
     sendText,
     resumeAudio,
     patientLevel: () => read(patientMeter),
     studentLevel: () => (store.muted ? 0 : read(studentMeter)),
     patientTrack,
+    studentVideo,
   }
 }

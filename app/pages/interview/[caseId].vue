@@ -64,15 +64,24 @@
       :readings="store.readings"
       :measuring="store.measuring"
       :muted="store.muted"
+      :camera-on="store.cameraOn"
+      :camera-available="store.cameraAvailable"
       :live="store.phase === 'live'"
       :audio-blocked="store.audioBlocked"
       :elapsed-ms="elapsedMs"
       :student-level="driver.studentLevel"
       @toggle-mute="toggleMute"
+      @toggle-camera="toggleCamera"
       @enable-sound="driver.resumeAudio()"
       @measure="measure"
       @request-end="requestEnd"
       @end="debrief"
+    />
+
+    <StudentCamera
+      :track="driver.studentVideo.value"
+      :snapshot-at="store.snapshotAt"
+      :patient-name="firstName"
     />
 
     <template v-if="debugEnabled">
@@ -143,6 +152,11 @@ async function toggleMute() {
   await driver.setMuted(!store.muted)
 }
 
+async function toggleCamera() {
+  if (store.phase !== 'live' || !store.cameraAvailable) return
+  await driver.setCamera(!store.cameraOn)
+}
+
 async function sendDraft() {
   const text = draft.value.trim()
   if (!text || sending || store.phase !== 'live') return
@@ -183,6 +197,9 @@ defineShortcuts({
   },
   e: () => {
     if (store.phase === 'live') void requestEnd()
+  },
+  c: () => {
+    void toggleCamera()
   },
   k: () => {
     if (store.phase === 'live' && !confirming.value) kitOpen.value = !kitOpen.value

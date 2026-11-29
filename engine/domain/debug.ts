@@ -1,4 +1,9 @@
-import { DEBUG_MAX_ERRORS, DEBUG_MAX_MOVES, DEBUG_MAX_TURNS } from '../config/debug'
+import {
+  DEBUG_MAX_ERRORS,
+  DEBUG_MAX_LOOKS,
+  DEBUG_MAX_MOVES,
+  DEBUG_MAX_TURNS,
+} from '../config/debug'
 import type { AvatarBody, BodyCommand, BodyMoment, LimbCommand } from '../schemas/avatar'
 import type { PatientCase } from '../schemas/case'
 import {
@@ -47,6 +52,8 @@ export const EMPTY_DEBUG_STATE: DebugState = {
   persona: null,
   moves: [],
   moveCount: 0,
+  looks: [],
+  lookCount: 0,
   idle: noIdle(),
 }
 
@@ -82,12 +89,13 @@ export function describePipeline(config: VoiceConfig, voice = config.tts.voice):
 
 export function describePersona(
   patientCase: Pick<PatientCase, 'manner' | 'avatar'> | undefined,
-  config: Pick<VoiceConfig, 'avatarControl'>,
+  config: Pick<VoiceConfig, 'avatarControl' | 'cameraControl'>,
 ): DebugPersona {
   return {
     mood: patientCase?.avatar.mood ?? 'neutral',
     manner: patientCase?.manner,
     bodyControl: config.avatarControl,
+    cameraControl: config.cameraControl,
   }
 }
 
@@ -165,6 +173,12 @@ export function applyDebugMessage(state: DebugState, message: DebugMessage): Deb
       moves: [...state.moves, move].slice(-DEBUG_MAX_MOVES),
       moveCount: index,
     }
+  }
+
+  if (message.kind === 'look') {
+    const index = state.lookCount + 1
+    const look = { index, reason: message.reason.trim(), photos: message.photos }
+    return { ...state, looks: [...state.looks, look].slice(-DEBUG_MAX_LOOKS), lookCount: index }
   }
 
   if (message.kind === 'idle') {

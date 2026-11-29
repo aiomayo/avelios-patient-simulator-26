@@ -1,4 +1,5 @@
 import { BODY_RULE } from '../config/avatar'
+import { CAMERA_RULE } from '../config/camera'
 import { speechRule } from '../config/voice'
 import type { AvatarBody } from '../schemas/avatar'
 import type { PatientCase } from '../schemas/case'
@@ -6,7 +7,7 @@ import { describeInitialBody } from './avatar'
 
 export function buildPatientInstructions(
   patientCase: PatientCase,
-  options: { body?: AvatarBody; soundTags?: boolean } = {},
+  options: { body?: AvatarBody; soundTags?: boolean; camera?: boolean } = {},
 ): string {
   const { name, age, occupation, setting } = patientCase
   const facts = patientCase.facts.map((fact) => `- ${fact}`).join('\n')
@@ -27,5 +28,6 @@ export function buildPatientInstructions(
     `What is true about you (share each point only when asked about it):\n${facts}`,
     `What worries you (share only when the student asks about your worries or what you think is going on): ${patientCase.concern}`,
     ...(options.body ? [`Your body: ${BODY_RULE} ${describeInitialBody(options.body)}`] : []),
+    ...(options.camera ? [`Seeing the student: ${CAMERA_RULE}`] : []),
   ].join('\n\n')
 }

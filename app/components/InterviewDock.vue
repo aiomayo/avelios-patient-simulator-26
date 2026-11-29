@@ -72,6 +72,20 @@
         </button>
       </UTooltip>
 
+      <UTooltip :text="cameraHint" :kbds="['C']">
+        <button
+          type="button"
+          class="kit focus-ring grid size-12 place-items-center rounded-full disabled:opacity-40"
+          :class="cameraOn && 'text-student'"
+          :aria-pressed="cameraOn"
+          :aria-label="cameraOn ? 'Turn camera off' : 'Turn camera on'"
+          :disabled="!cameraReady"
+          @click="emit('toggleCamera')"
+        >
+          <UIcon :name="cameraOn ? 'i-lucide-video' : 'i-lucide-video-off'" class="size-5" />
+        </button>
+      </UTooltip>
+
       <p class="numeric min-w-16 px-3 text-center font-medium" aria-label="Elapsed time">
         {{ formatClock(elapsedMs) }}
       </p>
@@ -123,6 +137,8 @@ const props = defineProps<{
   readings: Reading[]
   measuring: InstrumentId | null
   muted: boolean
+  cameraOn: boolean
+  cameraAvailable: boolean
   live: boolean
   audioBlocked: boolean
   elapsedMs: number
@@ -131,6 +147,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   toggleMute: []
+  toggleCamera: []
   requestEnd: []
   end: []
   enableSound: []
@@ -147,6 +164,15 @@ const confirm = ref<HTMLElement | null>(null)
 const fileTrigger = useTemplateRef<HTMLButtonElement>('fileTrigger')
 const fileOpen = ref(false)
 useLevelVar(mic, props.studentLevel)
+
+const cameraReady = computed(() => props.live && props.cameraAvailable)
+
+const cameraHint = computed(() => {
+  if (props.cameraOn) return 'Turn camera off'
+  if (!props.live) return 'Camera, once the patient is ready'
+  if (!props.cameraAvailable) return 'This patient cannot see you'
+  return 'Show yourself'
+})
 
 const kitLabel = computed(() => {
   const taken = props.readings.length

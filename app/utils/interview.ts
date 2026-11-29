@@ -34,11 +34,13 @@ export interface InterviewDriver {
   start: () => Promise<void>
   stop: () => Promise<void>
   setMuted: (muted: boolean) => Promise<void>
+  setCamera: (on: boolean) => Promise<void>
   sendText: (text: string) => Promise<void>
   resumeAudio: () => Promise<void>
   patientLevel: () => number
   studentLevel: () => number
   patientTrack: ShallowRef<MediaStreamTrack | null>
+  studentVideo: ShallowRef<MediaStreamTrack | null>
 }
 
 export function formatClock(ms: number): string {

@@ -77,6 +77,27 @@
         </p>
       </section>
 
+      <section v-if="persona?.cameraControl" aria-labelledby="debug-looks">
+        <div class="flex items-baseline justify-between gap-3">
+          <h3 id="debug-looks" class="label">Webcam looks</h3>
+          <p v-if="debug.state.lookCount > 0" class="numeric text-xs text-muted">
+            {{ debug.state.lookCount }} total
+          </p>
+        </div>
+        <ol v-if="looks.length > 0" class="mt-2 space-y-2">
+          <li v-for="look in looks" :key="look.index" class="flex items-baseline gap-1.5 text-sm">
+            <span class="numeric w-7 shrink-0 text-muted">#{{ look.index }}</span>
+            <span class="chip">{{ look.photos ? `${look.photos} photos` : 'camera off' }}</span>
+            <span class="leading-snug" :class="{ 'text-muted': !look.reason }">
+              {{ look.reason || 'No reason given' }}
+            </span>
+          </li>
+        </ol>
+        <p v-else class="mt-2 text-sm text-muted">
+          No looks yet. The AI calls {{ CAMERA_TOOL_NAME }} when the student shows it something.
+        </p>
+      </section>
+
       <section aria-labelledby="debug-moves">
         <div class="flex items-baseline justify-between gap-3">
           <h3 id="debug-moves" class="label">Body moves</h3>
@@ -214,6 +235,7 @@
 
 <script setup lang="ts">
 import { BODY_TOOL_NAME } from '~engine/config/avatar'
+import { CAMERA_TOOL_NAME } from '~engine/config/camera'
 import {
   describeBodyCommand,
   describeMoveOutcome,
@@ -316,6 +338,8 @@ const moves = computed(() =>
     }))
     .reverse(),
 )
+
+const looks = computed(() => [...debug.state.looks].reverse())
 
 const idleRows = computed(() =>
   DEBUG_IDLE_MOTIONS.map((motion) => ({

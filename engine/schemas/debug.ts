@@ -37,6 +37,7 @@ export const DebugPersonaSchema = z.object({
   mood: AvatarMoodSchema,
   manner: z.string().optional(),
   bodyControl: z.boolean(),
+  cameraControl: z.boolean().optional(),
 })
 
 export const DebugIdleMotionSchema = z.enum(DEBUG_IDLE_MOTIONS)
@@ -96,6 +97,11 @@ export const DebugMessageSchema = z.discriminatedUnion('kind', [
   }),
   z.object({ kind: z.literal('idle'), motion: DebugIdleMotionSchema }),
   z.object({
+    kind: z.literal('look'),
+    reason: z.string(),
+    photos: z.number().int().nonnegative(),
+  }),
+  z.object({
     kind: z.literal('error'),
     source: z.string(),
     message: z.string(),
@@ -119,6 +125,12 @@ export interface DebugBodyMove {
   command: BodyCommand
   body: AvatarBody
   moment: BodyMoment | null
+}
+
+export interface DebugLook {
+  index: number
+  reason: string
+  photos: number
 }
 
 export interface DebugSttStats {
@@ -169,5 +181,7 @@ export interface DebugState {
   persona: DebugPersona | null
   moves: DebugBodyMove[]
   moveCount: number
+  looks: DebugLook[]
+  lookCount: number
   idle: Record<DebugIdleMotion, number>
 }

@@ -63,6 +63,7 @@ describe('resolveVoiceConfig', () => {
         effort: 'low',
       },
       avatarControl: true,
+      cameraControl: true,
     })
   })
 
@@ -101,6 +102,13 @@ describe('resolveVoiceConfig', () => {
     expect(resolveVoiceConfig({ ...ollama, AVATAR_CONTROL: 'on' }).avatarControl).toBe(true)
     expect(resolveVoiceConfig({ ...ollama, AVATAR_CONTROL: 'TRUE' }).avatarControl).toBe(true)
     expect(() => resolveVoiceConfig({ ...key, AVATAR_CONTROL: 'maybe' })).toThrow()
+  })
+
+  it('enables the camera for anthropic unless CAMERA_CONTROL turns it off', () => {
+    expect(resolveVoiceConfig(key).cameraControl).toBe(true)
+    expect(resolveVoiceConfig({ ...key, CAMERA_CONTROL: 'off' }).cameraControl).toBe(false)
+    expect(resolveVoiceConfig(ollama).cameraControl).toBe(false)
+    expect(resolveVoiceConfig({ ...ollama, CAMERA_CONTROL: 'on' }).cameraControl).toBe(false)
   })
 
   it('rejects anthropic without a key and unknown providers', () => {

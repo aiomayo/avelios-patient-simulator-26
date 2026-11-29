@@ -52,6 +52,7 @@ export const VoiceEnvSchema = SpeechEnvSchema.extend({
   OLLAMA_URL: url(VOICE_DEFAULTS.ollamaUrl),
   OLLAMA_MODEL: text(VOICE_DEFAULTS.ollamaModel),
   AVATAR_CONTROL: toggle(),
+  CAMERA_CONTROL: toggle(),
 }).refine((env) => env.LLM_PROVIDER !== 'anthropic' || Boolean(env.ANTHROPIC_API_KEY), {
   error: 'ANTHROPIC_API_KEY is required unless LLM_PROVIDER is ollama',
   path: ['ANTHROPIC_API_KEY'],

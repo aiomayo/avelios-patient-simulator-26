@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { PATIENT_CASES } from '~engine/config/cases'
 import { BODY_TOOL_NAME } from '~engine/config/avatar'
+import { CAMERA_TOOL_NAME } from '~engine/config/camera'
 import { initialBody } from '~engine/domain/avatar'
 import { buildPatientInstructions } from '~engine/domain/patientPrompt'
 
@@ -40,6 +41,13 @@ describe('buildPatientInstructions', () => {
     expect(prompt).toContain('eyes open')
     expect(prompt).toContain('Never only say that you are doing it')
     expect(prompt).toContain('Everything you write is read aloud')
+  })
+
+  it('explains the webcam only when the camera tool exists', () => {
+    const [patientCase] = PATIENT_CASES
+    if (!patientCase) throw new Error('no cases')
+    expect(buildPatientInstructions(patientCase)).not.toContain(CAMERA_TOOL_NAME)
+    expect(buildPatientInstructions(patientCase, { camera: true })).toContain(CAMERA_TOOL_NAME)
   })
 
   it('names the diagnosis only in the rule not to tell it, and never the differentials', () => {

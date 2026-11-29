@@ -9,6 +9,8 @@ export const CHECKLIST_CATEGORY_LABELS: Record<ChecklistCategory, string> = {
   perspective: 'Patient perspective',
 }
 
+export const FACT_TRANSPARENCY = { blank: 0.5, step: 0.05 } as const
+
 export const VITAL_TEMPLATES: Record<InstrumentId, { label: string; unit: string }> = {
   pulse: { label: 'HR', unit: 'bpm' },
   bp: { label: 'BP', unit: 'mmHg' },
@@ -70,12 +72,18 @@ export const PATIENT_CASES: PatientCase[] = [
     manner:
       'Polite and fairly talkative. You are in a lot of pain and it shows, but you play it down slightly. You bring up the chest pain yourself.',
     facts: [
-      { text: 'You have pain in your chest.', transparency: 0.5 },
-      { text: 'There is a little pain in your left arm too. You mention it when asked whether the pain goes anywhere else.', transparency: 0.5 },
+      { text: 'You have pain in your chest.', transparency: 1 },
+      {
+        text: 'There is a little pain in your left arm too. You mention it when asked whether the pain goes anywhere else.',
+        transparency: 0.5,
+      },
       { text: 'You have high blood pressure.', transparency: 0.5 },
       { text: 'You are overweight.', transparency: 0.5 },
       { text: 'You take pills for your high blood pressure.', transparency: 0.5 },
-      { text: 'You smoked for 30 years but stopped. You are not proud of it: when first asked about smoking, you only say that you do not smoke. You admit the 30 years only if asked whether you ever smoked.', transparency: 0.5 },
+      {
+        text: 'You smoked for 30 years but stopped. You are not proud of it: when first asked about smoking, you only say that you do not smoke. You admit the 30 years only if asked whether you ever smoked.',
+        transparency: 0,
+      },
     ],
     concern:
       'You are afraid it is your heart, and that you will not be able to live on your own any more.',
@@ -181,10 +189,16 @@ export const PATIENT_CASES: PatientCase[] = [
     manner:
       'Fairly friendly and you talk a normal amount. You are in mild pain but strongly play everything down and insist you are fine. You bring up the dizziness yourself.',
     facts: [
-      { text: 'You feel dizzy.', transparency: 0.5 },
+      { text: 'You feel dizzy.', transparency: 1 },
       { text: 'Your head hurts.', transparency: 0.5 },
-      { text: 'You had a crash on your bicycle. You only mention it when asked whether anything happened to you.', transparency: 0.5 },
-      { text: 'You fell onto your head in the crash and were not wearing a helmet. You are embarrassed about it: when first asked how you fell, you avoid the question. You admit it only if asked directly whether you hit your head or wore a helmet.', transparency: 0.5 },
+      {
+        text: 'You had a crash on your bicycle. You only mention it when asked whether anything happened to you.',
+        transparency: 0.5,
+      },
+      {
+        text: 'You fell onto your head in the crash and were not wearing a helmet. You are embarrassed about it: when first asked how you fell, you avoid the question. You admit it only if asked directly whether you hit your head or wore a helmet.',
+        transparency: 0,
+      },
       { text: 'You have no other illnesses and take no regular medicine.', transparency: 0.5 },
     ],
     concern: 'You think it is a fuss about nothing and want to get back to work.',
@@ -291,10 +305,13 @@ export const PATIENT_CASES: PatientCase[] = [
     manner:
       'Very talkative, a bit snappish and you sometimes drift off topic. You are in mild pain and exaggerate slightly. You keep coming back to your idea that it is Corona.',
     facts: [
-      { text: 'You are convinced you have Corona and say so straight away.', transparency: 0.5 },
+      { text: 'You are convinced you have Corona and say so straight away.', transparency: 1 },
       { text: 'You have no problems with your breathing.', transparency: 0.5 },
       { text: 'You have diarrhoea.', transparency: 0.5 },
-      { text: 'You had knee surgery two years ago. You do not like talking about it: you avoid the question at first and only mention it if asked again about operations.', transparency: 0.5 },
+      {
+        text: 'You had knee surgery two years ago. You do not like talking about it: you avoid the question at first and only mention it if asked again about operations.',
+        transparency: 0,
+      },
       { text: 'You take no regular medicine.', transparency: 0.5 },
     ],
     concern:
@@ -392,13 +409,25 @@ export const PATIENT_CASES: PatientCase[] = [
     manner:
       'Friendly and you talk a normal amount. You are in mild discomfort and make it sound a little worse than it is. You bring up the dizziness yourself.',
     facts: [
-      { text: 'You feel dizzy.', transparency: 0.5 },
+      { text: 'You feel dizzy.', transparency: 1 },
       { text: 'You have a headache.', transparency: 0.5 },
       { text: 'Your head feels hot.', transparency: 0.5 },
-      { text: 'Only your head feels hot. Your body feels normal. You only say this if asked directly whether the rest of you feels hot as well.', transparency: 0.5 },
-      { text: 'You drank several bottles of water because it was so hot. You mention this when asked what you drank.', transparency: 0.5 },
-      { text: 'You spent the whole day at the Bundesjugendspiele, the school sports day.', transparency: 0.5 },
-      { text: 'You were in the sun all day without a cap. You mention this when asked about sun or what you wore.', transparency: 0.5 },
+      {
+        text: 'Only your head feels hot. Your body feels normal. You only say this if asked directly whether the rest of you feels hot as well.',
+        transparency: 0.5,
+      },
+      {
+        text: 'You drank several bottles of water because it was so hot. You mention this when asked what you drank.',
+        transparency: 0.5,
+      },
+      {
+        text: 'You spent the whole day at the Bundesjugendspiele, the school sports day.',
+        transparency: 0.5,
+      },
+      {
+        text: 'You were in the sun all day without a cap. You mention this when asked about sun or what you wore.',
+        transparency: 0.5,
+      },
       { text: 'You are healthy and take no regular medicine.', transparency: 0.5 },
     ],
     concern: 'You are embarrassed to be here and worry that your parents will be cross.',
@@ -495,12 +524,18 @@ export const PATIENT_CASES: PatientCase[] = [
     manner:
       'Chatty and neither especially friendly nor unfriendly. You feel fine now and do not exaggerate. You bring up passing out yourself.',
     facts: [
-      { text: 'You passed out.', transparency: 0.5 },
+      { text: 'You passed out.', transparency: 1 },
       { text: 'You felt dizzy before you passed out.', transparency: 0.5 },
       { text: 'You have diabetes.', transparency: 0.5 },
       { text: 'You inject insulin and took it as usual today.', transparency: 0.5 },
-      { text: 'You passed out while playing football. You mention this when asked what you were doing.', transparency: 0.5 },
-      { text: 'You did not eat breakfast before you passed out. You avoid the question at first and only admit it if asked directly what you ate this morning.', transparency: 0.5 },
+      {
+        text: 'You passed out while playing football. You mention this when asked what you were doing.',
+        transparency: 0.5,
+      },
+      {
+        text: 'You did not eat breakfast before you passed out. You avoid the question at first and only admit it if asked directly what you ate this morning.',
+        transparency: 0,
+      },
     ],
     concern: 'You worry that your coach will not let you play any more.',
     diagnosis: 'Hypoglycaemia',
@@ -600,13 +635,25 @@ export const PATIENT_CASES: PatientCase[] = [
     manner:
       'Very polite and warm, but you say little and your speech is slow and slurred. You feel very unwell and still play your problems down a little. You bring up the arm and the speech problem yourself.',
     facts: [
-      { text: 'You have trouble moving your right arm.', transparency: 0.5 },
-      { text: 'You have trouble speaking.', transparency: 0.5 },
+      { text: 'You have trouble moving your right arm.', transparency: 1 },
+      { text: 'You have trouble speaking.', transparency: 1 },
       { text: 'Your tongue feels numb.', transparency: 0.5 },
-      { text: 'When you hold your arms out in front of you and close your eyes, they do not stay in the same position. You mention this when asked about your arms in detail.', transparency: 0.5 },
-      { text: 'You feel dizzy. You only mention this when asked whether anything else feels wrong.', transparency: 0.5 },
-      { text: 'Your wife sent you to the doctor. You avoid saying so at first and only mention it if asked again why you came.', transparency: 0.5 },
-      { text: 'You have no other illnesses you know of and take no regular medicine.', transparency: 0.5 },
+      {
+        text: 'When you hold your arms out in front of you and close your eyes, they do not stay in the same position. You mention this when asked about your arms in detail.',
+        transparency: 0.5,
+      },
+      {
+        text: 'You feel dizzy. You only mention this when asked whether anything else feels wrong.',
+        transparency: 0.5,
+      },
+      {
+        text: 'Your wife sent you to the doctor. You avoid saying so at first and only mention it if asked again why you came.',
+        transparency: 0,
+      },
+      {
+        text: 'You have no other illnesses you know of and take no regular medicine.',
+        transparency: 0.5,
+      },
     ],
     concern: 'You do not want to make a fuss and only came because your wife insisted.',
     diagnosis: 'Acute ischaemic stroke',
@@ -707,15 +754,39 @@ export const PATIENT_CASES: PatientCase[] = [
     manner:
       'You are a man of very few words and almost never talk about yourself. You answer in short, gruff sentences and only say more when asked directly. You are a little too loud, because you cannot hear yourself well, and you often say "What?" when the student speaks quietly or turns away. You never take your helmet off and nobody sees your face. There is a cold rage in you, but it is for demons, not for the doctor. You warm up when the student is direct and practical. You downplay the problem and say the fight does not stop for ringing ears.',
     facts: [
-      { text: 'Both ears have rung for about a year, a high pitched whine that is worst at night when everything is quiet.', transparency: 0.5 },
-      { text: 'The hearing got worse slowly on both sides. Voices in a noisy room and high voices are hardest to follow.', transparency: 0.5 },
-      { text: 'You fight the demons of Hell, on Mars and on Earth. Your work is very loud: the super shotgun, the chainsaw, the rocket launcher and the BFG 9000, every day. You never wear hearing protection because it slows you down.', transparency: 0.5 },
-      { text: 'The hearing did not go suddenly, it is the same on both sides, and you have no dizziness, ear pain or discharge. You only say this when asked.', transparency: 0.5 },
+      {
+        text: 'Both ears have rung for about a year, a high pitched whine that is worst at night when everything is quiet.',
+        transparency: 0.5,
+      },
+      {
+        text: 'The hearing got worse slowly on both sides. Voices in a noisy room and high voices are hardest to follow.',
+        transparency: 0.5,
+      },
+      {
+        text: 'You fight the demons of Hell, on Mars and on Earth. Your work is very loud: the super shotgun, the chainsaw, the rocket launcher and the BFG 9000, every day. You never wear hearing protection because it slows you down.',
+        transparency: 0.5,
+      },
+      {
+        text: 'The hearing did not go suddenly, it is the same on both sides, and you have no dizziness, ear pain or discharge. You only say this when asked.',
+        transparency: 0.5,
+      },
       { text: 'The ringing does not beat with your pulse.', transparency: 0.5 },
-      { text: 'You are otherwise healthy and take no regular medicine. In a fight you sometimes use berserk packs, which make you strong enough to punch demons apart. You do not know what is in them and only mention them if asked about drugs or supplements.', transparency: 0.5 },
-      { text: 'You were a UAC marine. You were sent to Mars after you hit a commanding officer who ordered his troops to fire on civilians. You only say this if asked about your work history.', transparency: 0.5 },
-      { text: 'You live alone in your fortress. Your only companion was your pet rabbit Daisy, and the demons killed her. You do not bring her up yourself, but if the student asks about home or family you go quiet and mention her.', transparency: 0.5 },
-      { text: 'At home you play heavy metal records very loud. You only admit this if asked about music or other noise.', transparency: 0.5 },
+      {
+        text: 'You are otherwise healthy and take no regular medicine. In a fight you sometimes use berserk packs, which make you strong enough to punch demons apart. You do not know what is in them and only mention them if asked about drugs or supplements.',
+        transparency: 0.5,
+      },
+      {
+        text: 'You were a UAC marine. You were sent to Mars after you hit a commanding officer who ordered his troops to fire on civilians. You only say this if asked about your work history.',
+        transparency: 0.5,
+      },
+      {
+        text: 'You live alone in your fortress. Your only companion was your pet rabbit Daisy, and the demons killed her. You do not bring her up yourself, but if the student asks about home or family you go quiet and mention her.',
+        transparency: 0.5,
+      },
+      {
+        text: 'At home you play heavy metal records very loud. You only admit this if asked about music or other noise.',
+        transparency: 0.5,
+      },
     ],
     concern:
       'You are afraid you will not hear a demon coming up behind you, and that you will be told to stop fighting.',
@@ -817,14 +888,38 @@ export const PATIENT_CASES: PatientCase[] = [
     manner:
       'You are extremely cheerful, friendly and optimistic, and you talk fast with lots of energy. You laugh easily and get excited about small things. You love your job more than anything and keep drifting back to talking about it, so the student has to steer you. You are a little naive and take things literally. You trust the doctor completely and want to be a good patient. You play the problem down at first because you do not want to miss a shift, but you get worried and a bit teary when the student suggests you might need time off.',
     facts: [
-      { text: 'For about three months the thumb, index and middle finger of your right hand tingle and go numb. The little finger feels normal.', transparency: 0.5 },
-      { text: 'It is worst at night. It wakes you up, and you shake and flick the hand until the feeling comes back.', transparency: 0.5 },
-      { text: 'You are the fry cook at the Krusty Krab. You flip patties with a spatula in your right hand for whole shifts, six days a week, and you happily take extra shifts. It also tingles when you hold a net for a long time while catching jellyfish on your day off.', transparency: 0.5 },
-      { text: 'Lately you have dropped the spatula twice and find small buttons fiddly. You only say this when asked about weakness or dropping things.', transparency: 0.5 },
-      { text: 'You have no neck pain, the tingling does not run down from the shoulder, and the left hand is fine. You only say this when asked.', transparency: 0.5 },
-      { text: 'You are otherwise healthy and take no regular medicine. You have never been told you have diabetes or thyroid trouble.', transparency: 0.5 },
-      { text: 'You live alone in a pineapple house with your pet snail Gary, who you love dearly. You mention him happily if asked about home.', transparency: 0.5 },
-      { text: 'Your boss, Mr. Krabs, is very careful with money. You worry he will not like it if you take time off.', transparency: 0.5 },
+      {
+        text: 'For about three months the thumb, index and middle finger of your right hand tingle and go numb. The little finger feels normal.',
+        transparency: 0.5,
+      },
+      {
+        text: 'It is worst at night. It wakes you up, and you shake and flick the hand until the feeling comes back.',
+        transparency: 0.5,
+      },
+      {
+        text: 'You are the fry cook at the Krusty Krab. You flip patties with a spatula in your right hand for whole shifts, six days a week, and you happily take extra shifts. It also tingles when you hold a net for a long time while catching jellyfish on your day off.',
+        transparency: 0.5,
+      },
+      {
+        text: 'Lately you have dropped the spatula twice and find small buttons fiddly. You only say this when asked about weakness or dropping things.',
+        transparency: 0.5,
+      },
+      {
+        text: 'You have no neck pain, the tingling does not run down from the shoulder, and the left hand is fine. You only say this when asked.',
+        transparency: 0.5,
+      },
+      {
+        text: 'You are otherwise healthy and take no regular medicine. You have never been told you have diabetes or thyroid trouble.',
+        transparency: 0.5,
+      },
+      {
+        text: 'You live alone in a pineapple house with your pet snail Gary, who you love dearly. You mention him happily if asked about home.',
+        transparency: 0.5,
+      },
+      {
+        text: 'Your boss, Mr. Krabs, is very careful with money. You worry he will not like it if you take time off.',
+        transparency: 0.5,
+      },
     ],
     concern:
       'You are afraid you will have to stop flipping patties, because being a fry cook is the best thing in your life.',

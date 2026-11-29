@@ -17,17 +17,17 @@
       :error="error('manner')"
     />
     <PaperGroup
+      ref="facts"
       label="What the patient knows"
-      hint="Add a transparency from 0 (avoid) to 1 (may be shared proactively)."
+      hint="Transparency runs from 0 (avoids it even when asked) to 1 (brings it up unprompted). Anything in between is shared only when asked."
       add-label="Add a fact"
       :error="error('facts')"
-      @add="addFact"
+      @add="addFact(file.facts.length)"
     >
       <div v-for="(fact, index) in file.facts" :key="index" class="grid gap-2 py-2">
         <PaperLine
-          :model-value="fact.text"
+          v-model="fact.text"
           :label="`What the patient knows, line ${index + 1}`"
-          @update:model-value="setFactText(index, $event)"
           @remove="removeFact(index)"
           @erase="removeFact(index)"
           @enter="addFact(index + 1)"
@@ -36,13 +36,12 @@
           <span>Transparency</span>
           <output>{{ fact.transparency.toFixed(2) }}</output>
           <input
+            v-model.number="fact.transparency"
             type="range"
-            min="0"
-            max="1"
-            step="0.05"
-            :value="fact.transparency"
+            :min="UNIT_RANGE.min"
+            :max="UNIT_RANGE.max"
+            :step="FACT_TRANSPARENCY.step"
             :aria-label="`Transparency for fact ${index + 1}`"
-            @input="setFactTransparency(index, $event)"
           />
         </label>
       </div>
@@ -68,32 +67,36 @@
 </template>
 
 <script setup lang="ts">
+import type { ComponentPublicInstance } from 'vue'
+import { FACT_TRANSPARENCY } from '~engine/config/cases'
+import { UNIT_RANGE } from '~engine/config/defaults'
+import { blankFact } from '~engine/domain/fact'
 import type { PatientCase } from '~engine/schemas/case'
 
 const props = defineProps<{ issues: string[] }>()
 
 const file = defineModel<PatientCase>({ required: true })
 
+const facts = useTemplateRef<ComponentPublicInstance>('facts')
+
 function error(path: string) {
   return fieldError(props.issues, path)
 }
 
-function setFactText(index: number, text: string) {
-  const fact = file.value.facts[index] ?? { text: '', transparency: 0.5 }
-  file.value.facts[index] = { text, transparency: fact.transparency }
+async function focusFact(index: number) {
+  await nextTick()
+  const root = facts.value?.$el as HTMLElement | undefined
+  const target = root?.querySelectorAll('textarea')[index] ?? root?.querySelector('.paper-action')
+  if (target instanceof HTMLElement) target.focus()
 }
 
-function setFactTransparency(index: number, event: Event) {
-  const transparency = Number((event.target as HTMLInputElement).value)
-  const fact = file.value.facts[index] ?? { text: '', transparency: 0.5 }
-  file.value.facts[index] = { text: fact.text, transparency }
-}
-
-function addFact(index = file.value.facts.length) {
-  file.value.facts.splice(index, 0, { text: '', transparency: 0.5 })
+function addFact(index: number) {
+  file.value.facts.splice(index, 0, blankFact())
+  focusFact(index)
 }
 
 function removeFact(index: number) {
   file.value.facts.splice(index, 1)
+  focusFact(Math.max(index - 1, 0))
 }
 </script>

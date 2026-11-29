@@ -75,7 +75,9 @@ describe('savePersona', () => {
   it('writes nothing when a value breaks a constraint', () => {
     savePersona(database, first)
 
-    expect(() => savePersona(database, { ...first, age: 0, facts: [{ text: 'changed', transparency: 0.5 }] })).toThrow()
+    expect(() =>
+      savePersona(database, { ...first, age: 0, facts: [{ text: 'changed', transparency: 0.5 }] }),
+    ).toThrow()
     expect(findPersona(database, first.id)).toEqual(first)
   })
 

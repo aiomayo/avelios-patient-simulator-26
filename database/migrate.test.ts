@@ -110,3 +110,30 @@ it('moves seed personas to their own models and others off the deleted ones', ()
     rmSync(folder, { recursive: true, force: true })
   }
 })
+
+it('marks existing facts as shared only when asked and leaves other lines without one', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'vip-migrations-'))
+  const database = openDatabase(':memory:')
+  const { $client } = database
+
+  try {
+    migrateOnly(database, folder, (tag) => tag !== '0008_fact-transparency')
+    $client.pragma('foreign_keys = OFF')
+    $client.exec(`INSERT INTO persona_line (persona_id, kind, position, text) VALUES
+      ('anna', 'fact', 0, 'You have pain in your chest.'),
+      ('anna', 'differential', 0, 'Angina')`)
+    $client.pragma('foreign_keys = ON')
+
+    migrateDatabase(database)
+
+    expect(
+      $client.prepare('SELECT kind, transparency FROM persona_line ORDER BY kind').all(),
+    ).toEqual([
+      { kind: 'differential', transparency: null },
+      { kind: 'fact', transparency: 0.5 },
+    ])
+  } finally {
+    database.$client.close()
+    rmSync(folder, { recursive: true, force: true })
+  }
+})

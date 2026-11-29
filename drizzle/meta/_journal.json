@@ -57,6 +57,13 @@
       "when": 1795918849782,
       "tag": "0007_unique-avatar-models",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1795922105386,
+      "tag": "0008_fact-transparency",
+      "breakpoints": true
     }
   ]
 }

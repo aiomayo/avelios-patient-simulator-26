@@ -107,7 +107,7 @@ export const personaLines = sqliteTable(
     kind: text({ enum: PERSONA_LINE_KINDS }).notNull(),
     position: integer().notNull(),
     text: text().notNull(),
-    transparency: real().notNull().default(1),
+    transparency: real(),
   },
   (table) => [
     primaryKey({ columns: [table.personaId, table.kind, table.position] }),

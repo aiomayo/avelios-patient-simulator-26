@@ -28,6 +28,7 @@ const heartAttack = PATIENT_CASES.find((patientCase) => patientCase.id === 'gert
 const answer: DiagnosisAnswer = {
   diagnosis: 'STEMI',
   differentials: ['PE', 'Aortic dissection', 'Pericarditis'],
+  medications: ['aspirin', 'glyceryl-trinitrate', 'clopidogrel', 'heparin'],
   reasoning: 'Crushing central pain radiating to the jaw with sweating.',
 }
 
@@ -62,7 +63,7 @@ function evaluation(
 }
 
 describe('scoreDiagnosis', () => {
-  it('weights primary, differentials and reasoning', () => {
+  it('weights primary, differentials, treatment and reasoning', () => {
     const all = scoreDiagnosis(
       heartAttack,
       answer,
@@ -75,16 +76,17 @@ describe('scoreDiagnosis', () => {
       answer,
       evaluation('close', [true, false, false], 'competent'),
     )
-    expect(mixed.score.percent).toBe(Math.round(30 + 25 / 3 + 7.5))
+    expect(mixed.score.percent).toBe(Math.round(25 + 20 / 3 + 15 + 7.5))
     expect(mixed.score.parts.map((part) => part.part)).toEqual([
       'primary',
       'differentials',
+      'treatment',
       'reasoning',
     ])
 
     const none = scoreDiagnosis(
       heartAttack,
-      answer,
+      { ...answer, medications: ['ibuprofen'] },
       evaluation('incorrect', [false, false, false], 'developing'),
     )
     expect(none.score.percent).toBe(0)
@@ -110,8 +112,46 @@ describe('scoreDiagnosis', () => {
   it('drops the differential weight when the case has none', () => {
     const noDifferentials = { ...heartAttack, differentials: [] }
     const result = scoreDiagnosis(noDifferentials, answer, evaluation('correct', [], 'developing'))
-    expect(result.score.parts.map((part) => part.part)).toEqual(['primary', 'reasoning'])
-    expect(result.score.percent).toBe(Math.round((60 / 75) * 100))
+    expect(result.score.parts.map((part) => part.part)).toEqual([
+      'primary',
+      'treatment',
+      'reasoning',
+    ])
+    expect(result.score.percent).toBe(Math.round(((50 + 15) / 80) * 100))
+  })
+
+  it('drops the treatment weight when the case lists no medicines', () => {
+    const noTreatment = { ...heartAttack, medications: [] }
+    const result = scoreDiagnosis(noTreatment, answer, evaluation('correct', [true, true, true]))
+    expect(result.score.parts.map((part) => part.part)).toEqual([
+      'primary',
+      'differentials',
+      'reasoning',
+    ])
+    expect(result.treatment.map(({ role }) => role)).toEqual([
+      'neutral',
+      'neutral',
+      'neutral',
+      'neutral',
+    ])
+  })
+
+  it('scores missed and harmful medicines', () => {
+    const result = scoreDiagnosis(
+      heartAttack,
+      { ...answer, medications: ['aspirin', 'ibuprofen', 'omeprazole'] },
+      evaluation('correct', [true, true, true], 'strong'),
+    )
+    const treatment = result.score.parts.find((part) => part.part === 'treatment')
+    expect(treatment?.fraction).toBe(0)
+    expect(result.treatment.map(({ id, role, picked }) => [id, role, picked])).toEqual([
+      ['aspirin', 'indicated', true],
+      ['glyceryl-trinitrate', 'indicated', false],
+      ['clopidogrel', 'indicated', false],
+      ['heparin', 'indicated', false],
+      ['ibuprofen', 'avoid', true],
+      ['omeprazole', 'neutral', true],
+    ])
   })
 
   it('rates missing reasoning as developing whatever the model says', () => {
@@ -184,7 +224,7 @@ describe('buildDiagnosisPrompt', () => {
   it('marks empty parts', () => {
     const prompt = buildDiagnosisPrompt(
       heartAttack,
-      { diagnosis: 'MI', differentials: [], reasoning: '' },
+      { diagnosis: 'MI', differentials: [], medications: [], reasoning: '' },
       [],
     )
     expect(prompt.user).toContain('Transcript:\n(empty)')
@@ -198,6 +238,7 @@ describe('tidyAnswer', () => {
     const tidy = tidyAnswer({
       diagnosis: '  STEMI ',
       differentials: [' PE ', '', 'pe', ...Array.from({ length: 10 }, (_, i) => `Other ${i}`)],
+      medications: [' aspirin ', 'aspirin', 'unknown-drug', 'heparin'],
       reasoning: 'x'.repeat(DIAGNOSIS_LIMITS.reasoning + 10),
     })
     expect(tidy.diagnosis).toBe('STEMI')

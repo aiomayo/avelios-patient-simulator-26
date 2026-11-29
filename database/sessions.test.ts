@@ -31,7 +31,12 @@ const draft: SessionDraft = {
   durationMs: 90_000,
 }
 
-const answer: DiagnosisAnswer = { diagnosis: 'STEMI', differentials: ['PE'], reasoning: 'Pain' }
+const answer: DiagnosisAnswer = {
+  diagnosis: 'STEMI',
+  differentials: ['PE'],
+  medications: ['aspirin'],
+  reasoning: 'Pain',
+}
 
 const report = buildDiagnosisReport(patientCase, answer, {
   primary: { verdict: 'correct', comment: 'Right.' },

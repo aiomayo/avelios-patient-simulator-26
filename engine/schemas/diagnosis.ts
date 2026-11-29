@@ -1,11 +1,13 @@
 import { z } from 'zod'
 import { DEBRIEF_DEFAULTS } from '../config/debrief'
 import { DIAGNOSIS_LIMITS, DIAGNOSIS_REPORT_VERSION } from '../config/diagnosis'
+import { MEDICATION_LIMITS } from '../config/medications'
 import { RatingSchema } from './debrief'
 import { InstrumentIdSchema } from './instrument'
+import { TreatmentResultSchema } from './medication'
 import { TranscriptEntrySchema } from './transcript'
 
-export const DIAGNOSIS_PARTS = ['primary', 'differentials', 'reasoning'] as const
+export const DIAGNOSIS_PARTS = ['primary', 'differentials', 'treatment', 'reasoning'] as const
 
 export const DiagnosisPartSchema = z.enum(DIAGNOSIS_PARTS)
 export const PrimaryVerdictSchema = z.enum(['correct', 'close', 'incorrect'])
@@ -16,6 +18,10 @@ export const DiagnosisAnswerSchema = z.object({
   differentials: z
     .array(z.string().trim().min(1).max(DIAGNOSIS_LIMITS.differential))
     .max(DIAGNOSIS_LIMITS.differentials),
+  medications: z
+    .array(z.string().trim().min(1).max(DIAGNOSIS_LIMITS.medication))
+    .max(MEDICATION_LIMITS.picks)
+    .default([]),
   reasoning: z.string().trim().max(DIAGNOSIS_LIMITS.reasoning),
 })
 
@@ -84,6 +90,7 @@ export const DiagnosisReportSchema = z.object({
   primary: z.object({ verdict: PrimaryVerdictSchema, comment: z.string() }),
   differentials: z.array(DiagnosisDifferentialResultSchema),
   extraDifferentials: z.array(DiagnosisExtraDifferentialSchema),
+  treatment: z.object({ results: z.array(TreatmentResultSchema) }),
   reasoning: z.object({ rating: RatingSchema, comment: z.string() }),
   nextSteps: z.array(z.string()),
   expected: z.object({

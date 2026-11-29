@@ -47,6 +47,7 @@ function generated(overrides: Partial<GeneratedPersona> = {}): GeneratedPersona 
     diagnosis: 'Community-acquired pneumonia',
     differentials: ['Bronchitis'],
     teachingPoint: 'Ask about fever.',
+    medications: [{ id: 'amoxicillin', role: 'indicated', rationale: 'First-line for pneumonia.' }],
     voice: 'af_sky',
     vocabulary: ['pneumonia'],
     checklist: [

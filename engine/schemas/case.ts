@@ -1,6 +1,8 @@
 import { z } from 'zod'
 import { InstrumentIdSchema } from './instrument'
 import { AvatarSchema } from './avatar'
+import { MEDICATION_LIMITS } from '../config/medications'
+import { CaseMedicationSchema } from './medication'
 
 export const CHECKLIST_CATEGORIES = [
   'rapport',
@@ -55,6 +57,7 @@ export const PatientCaseSchema = CaseSummarySchema.extend({
   diagnosis: z.string().min(1),
   differentials: z.array(z.string().min(1)),
   teachingPoint: z.string().min(1),
+  medications: z.array(CaseMedicationSchema).max(MEDICATION_LIMITS.perCase).default([]),
   voice: z.string().min(1),
   vocabulary: z.array(z.string().min(1)).optional(),
   checklist: z.array(ChecklistItemSchema).min(1),

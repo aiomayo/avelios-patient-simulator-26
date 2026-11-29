@@ -49,6 +49,7 @@ export const EDITABLE_FIELDS = [
   'diagnosis',
   'differentials',
   'teachingPoint',
+  'medications',
   'voice',
   'vocabulary',
   'checklist',

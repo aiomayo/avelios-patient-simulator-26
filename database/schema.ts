@@ -9,6 +9,7 @@ import {
 } from '../engine/schemas/case'
 import type { DiagnosisAnswer, DiagnosisReport } from '../engine/schemas/diagnosis'
 import { INSTRUMENT_IDS, type VitalReview } from '../engine/schemas/instrument'
+import { MEDICATION_FORMS, MEDICATION_ROLES } from '../engine/schemas/medication'
 import type { TimedReading } from '../engine/schemas/session'
 import type { TranscriptEntry } from '../engine/schemas/transcript'
 
@@ -108,6 +109,41 @@ export const personaLines = sqliteTable(
   (table) => [
     primaryKey({ columns: [table.personaId, table.kind, table.position] }),
     check('persona_line_kind', oneOf(table.kind, PERSONA_LINE_KINDS)),
+  ],
+)
+
+export const medications = sqliteTable(
+  'medication',
+  {
+    id: text().primaryKey(),
+    position: integer().notNull(),
+    name: text().notNull(),
+    drugClass: text('drug_class').notNull(),
+    form: text({ enum: MEDICATION_FORMS }).notNull(),
+    imageFile: text('image_file'),
+    imageAuthor: text('image_author'),
+    imageLicense: text('image_license'),
+    imageSource: text('image_source'),
+  },
+  (table) => [check('medication_form', oneOf(table.form, MEDICATION_FORMS))],
+)
+
+export const personaMedications = sqliteTable(
+  'persona_medication',
+  {
+    personaId: text('persona_id')
+      .notNull()
+      .references(() => personas.id, { onDelete: 'cascade' }),
+    medicationId: text('medication_id')
+      .notNull()
+      .references(() => medications.id, { onDelete: 'restrict' }),
+    position: integer().notNull(),
+    role: text({ enum: MEDICATION_ROLES }).notNull(),
+    rationale: text().notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.personaId, table.medicationId] }),
+    check('persona_medication_role', oneOf(table.role, MEDICATION_ROLES)),
   ],
 )
 

@@ -20,7 +20,7 @@ function toRecord(row: SessionRow): SessionRecord {
     entries: row.entries,
     readings: row.readings,
     durationMs: row.durationMs,
-    answer: row.answer,
+    answer: row.answer && { ...row.answer, medications: row.answer.medications ?? [] },
     diagnosisReview: row.diagnosisReview,
     vitalsReview: row.vitalsReview,
   }

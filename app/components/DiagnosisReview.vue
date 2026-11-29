@@ -209,6 +209,51 @@
           </article>
         </div>
 
+        <article
+          v-if="report.treatment.results.length"
+          class="rise border-t border-hairline p-6 sm:px-8"
+          style="--i: 2.5"
+          aria-labelledby="treatment-review-title"
+        >
+          <header class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+            <h3 id="treatment-review-title" class="text-sm font-semibold tracking-tight">
+              Treatment
+            </h3>
+            <p v-if="!report.answer.medications.length" class="text-sm text-muted">
+              You chose no medicines.
+            </p>
+          </header>
+          <ul class="mt-4 grid gap-x-8 gap-y-4 md:grid-cols-2">
+            <li
+              v-for="(item, index) in report.treatment.results"
+              :key="item.id"
+              class="rise flex items-start gap-3"
+              :style="{ '--i': index * 0.4 + 3 }"
+            >
+              <span class="treatment-thumb">
+                <img v-if="item.image" :src="item.image" alt="" loading="lazy" decoding="async" />
+                <UIcon v-else :name="MEDICATION_FORM_ICONS[item.form]" class="size-5" />
+                <span class="treatment-badge" :class="treatmentLook(item).tone">
+                  <UIcon :name="treatmentLook(item).icon" class="size-4" />
+                </span>
+              </span>
+              <div class="min-w-0">
+                <p class="flex flex-wrap items-baseline gap-x-2 text-sm font-medium">
+                  <span :class="!item.picked && item.role !== 'indicated' && 'text-muted'">
+                    {{ item.name }}
+                  </span>
+                  <span class="text-xs font-medium" :class="treatmentLook(item).tone">
+                    {{ TREATMENT_VERDICT_LABELS[item.role][item.picked ? 'picked' : 'skipped'] }}
+                  </span>
+                </p>
+                <p class="mt-0.5 text-[0.8125rem] leading-snug text-muted">
+                  {{ item.rationale }}
+                </p>
+              </div>
+            </li>
+          </ul>
+        </article>
+
         <footer
           v-if="report.nextSteps.length || report.expected.teachingPoint"
           class="rise grid gap-6 border-t border-hairline bg-wash p-6 sm:px-8 md:grid-cols-2"
@@ -246,6 +291,7 @@ import {
   PRIMARY_VERDICT_TONES,
   REASONING_TONES,
 } from '~engine/config/diagnosis'
+import { TREATMENT_VERDICT_LABELS } from '~engine/config/medications'
 import { diagnosisScoreTone } from '~engine/domain/diagnosis'
 import type { DiagnosisReport, PrimaryVerdict } from '~engine/schemas/diagnosis'
 
@@ -378,6 +424,38 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
 .rise {
   animation: rise 0.6s var(--ease-glide) both;
   animation-delay: calc(var(--i, 0) * 90ms);
+}
+
+.treatment-thumb {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 0.625rem;
+  background: var(--glass-edge);
+  color: var(--ui-text-muted);
+}
+
+.treatment-thumb img {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+
+.treatment-badge {
+  position: absolute;
+  right: -0.375rem;
+  bottom: -0.375rem;
+  display: grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 9999px;
+  background: var(--ui-bg);
+  box-shadow: 0 0 0 2px var(--ui-bg);
 }
 
 .extra {

@@ -8,7 +8,12 @@ import type { SessionRecord } from '~engine/schemas/session'
 
 const patientCase = PATIENT_CASES[0]!
 
-const answer: DiagnosisAnswer = { diagnosis: 'STEMI', differentials: [], reasoning: '' }
+const answer: DiagnosisAnswer = {
+  diagnosis: 'STEMI',
+  differentials: [],
+  medications: [],
+  reasoning: '',
+}
 
 const evaluation: DiagnosisEvaluation = {
   primary: { verdict: 'correct', comment: '' },

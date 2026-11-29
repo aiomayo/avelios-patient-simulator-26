@@ -83,6 +83,35 @@ export const PATIENT_CASES: PatientCase[] = [
     differentials: ['Unstable angina', 'Pulmonary embolism', 'Aortic dissection'],
     teachingPoint:
       'Chest pain spreading to the left arm in an older woman with high blood pressure, obesity and a long smoking history is a heart attack until proven otherwise. Ex-smokers often say they do not smoke, so ask whether they ever did.',
+    medications: [
+      {
+        id: 'aspirin',
+        role: 'indicated',
+        rationale: 'A loading dose of aspirin is given as soon as a heart attack is suspected.',
+      },
+      {
+        id: 'glyceryl-trinitrate',
+        role: 'indicated',
+        rationale:
+          'GTN under the tongue eases ischaemic chest pain while her blood pressure is not low.',
+      },
+      {
+        id: 'clopidogrel',
+        role: 'indicated',
+        rationale: 'A second antiplatelet drug is given alongside aspirin in a heart attack.',
+      },
+      {
+        id: 'heparin',
+        role: 'indicated',
+        rationale: 'Heparin stops the clot in the coronary artery from growing.',
+      },
+      {
+        id: 'ibuprofen',
+        role: 'avoid',
+        rationale:
+          'Anti-inflammatory painkillers raise the risk of further heart damage and bleeding.',
+      },
+    ],
     voice: 'bf_emma',
     vocabulary: ['myocardial infarction', 'blood pressure', 'angina'],
     avatar: { model: 'mpfb.glb', rig: 'mpfb', mood: 'fear' },
@@ -163,6 +192,30 @@ export const PATIENT_CASES: PatientCase[] = [
     differentials: ['Concussion', 'Intracranial haemorrhage', 'Skull fracture'],
     teachingPoint:
       'A patient who plays down her symptoms can hide the mechanism of injury. Dizziness and headache after a fall onto the head without a helmet need a careful head injury assessment and often imaging.',
+    medications: [
+      {
+        id: 'paracetamol',
+        role: 'indicated',
+        rationale: 'Paracetamol treats the headache without affecting clotting or alertness.',
+      },
+      {
+        id: 'tranexamic-acid',
+        role: 'indicated',
+        rationale:
+          'Given within three hours of a head injury with bleeding on CT, tranexamic acid lowers the risk of death.',
+      },
+      {
+        id: 'aspirin',
+        role: 'avoid',
+        rationale: 'Aspirin makes bleeding inside the skull more likely to spread.',
+      },
+      {
+        id: 'diazepam',
+        role: 'avoid',
+        rationale:
+          'Sedation hides a falling level of consciousness, the key sign to watch after a head injury.',
+      },
+    ],
     voice: 'af_bella',
     vocabulary: ['concussion', 'helmet', 'dizzy'],
     avatar: { model: 'brunette.glb', rig: 'mpfb', mood: 'neutral' },
@@ -250,6 +303,24 @@ export const PATIENT_CASES: PatientCase[] = [
     differentials: ['COVID-19', 'Viral gastroenteritis', 'Food poisoning'],
     teachingPoint:
       'A patient with a firm self-diagnosis can steer the history. Take his idea seriously, then ask about every system yourself: no breathlessness and diarrhoea point away from a chest infection.',
+    medications: [
+      {
+        id: 'paracetamol',
+        role: 'indicated',
+        rationale: 'Paracetamol brings down the fever and eases the aches.',
+      },
+      {
+        id: 'oral-rehydration-salts',
+        role: 'indicated',
+        rationale:
+          'Oral rehydration replaces the fluid and salt he loses through fever and diarrhoea.',
+      },
+      {
+        id: 'amoxicillin',
+        role: 'avoid',
+        rationale: 'Antibiotics do nothing against a virus and can make the diarrhoea worse.',
+      },
+    ],
     voice: 'am_adam',
     vocabulary: ['Corona', 'diarrhoea', 'influenza', 'sick note'],
     avatar: { model: 'avatarsdk.glb', rig: 'avatarsdk', mood: 'angry' },
@@ -335,6 +406,25 @@ export const PATIENT_CASES: PatientCase[] = [
     differentials: ['Heat stroke', 'Dehydration', 'Meningitis'],
     teachingPoint:
       'The key details, a whole day in the sun without a cap, only come out when asked about. Ask about exposure and fluids, and check for features of heat stroke or meningitis.',
+    medications: [
+      {
+        id: 'oral-rehydration-salts',
+        role: 'indicated',
+        rationale: 'She drank only plain water all day, so she needs salt as well as fluid.',
+      },
+      {
+        id: 'sodium-chloride',
+        role: 'indicated',
+        rationale:
+          'Intravenous saline replaces fluid and salt if she cannot drink or does not improve.',
+      },
+      {
+        id: 'paracetamol',
+        role: 'avoid',
+        rationale:
+          'Her temperature comes from heat, not infection, so antipyretics do not help. Cooling does.',
+      },
+    ],
     voice: 'af_sky',
     vocabulary: ['Bundesjugendspiele', 'sunstroke', 'dizzy'],
     avatar: { model: 'avaturn.glb', rig: 'avaturn', mood: 'sad' },
@@ -417,6 +507,29 @@ export const PATIENT_CASES: PatientCase[] = [
     differentials: ['Vasovagal syncope', 'Cardiac arrhythmia', 'Seizure'],
     teachingPoint:
       'In a person with diabetes on insulin, a collapse during exercise after a skipped meal is hypoglycaemia until the blood sugar says otherwise. Ask about food, insulin and exercise together.',
+    medications: [
+      {
+        id: 'glucose-tablets',
+        role: 'indicated',
+        rationale: 'He is awake and can swallow, so fast-acting oral glucose comes first.',
+      },
+      {
+        id: 'glucose-infusion',
+        role: 'indicated',
+        rationale: 'Intravenous glucose is used if he becomes drowsy or cannot swallow safely.',
+      },
+      {
+        id: 'glucagon',
+        role: 'indicated',
+        rationale:
+          'Intramuscular glucagon raises the blood sugar when there is no drip and he cannot swallow.',
+      },
+      {
+        id: 'insulin',
+        role: 'avoid',
+        rationale: 'More insulin would push his blood sugar down further.',
+      },
+    ],
     voice: 'am_liam',
     vocabulary: ['insulin', 'diabetes', 'hypoglycaemia'],
     avatar: { model: 'avatarsdk.glb', rig: 'avatarsdk', mood: 'neutral' },
@@ -500,6 +613,31 @@ export const PATIENT_CASES: PatientCase[] = [
     differentials: ['Intracerebral haemorrhage', 'Transient ischaemic attack', 'Hypoglycaemia'],
     teachingPoint:
       'Sudden arm weakness, slurred speech and arm drift are a stroke. Find out exactly when the symptoms started, because time decides treatment, and send him to hospital straight away.',
+    medications: [
+      {
+        id: 'alteplase',
+        role: 'indicated',
+        rationale:
+          'Within 4.5 hours of onset, once CT has ruled out bleeding, thrombolysis can reverse the stroke.',
+      },
+      {
+        id: 'aspirin',
+        role: 'indicated',
+        rationale:
+          'Aspirin is started once CT has ruled out bleeding, or 24 hours after thrombolysis.',
+      },
+      {
+        id: 'heparin',
+        role: 'avoid',
+        rationale: 'Early full anticoagulation raises the risk of bleeding into the damaged brain.',
+      },
+      {
+        id: 'glucose-infusion',
+        role: 'avoid',
+        rationale:
+          'Glucose is only for a low blood sugar. A high blood sugar worsens brain damage after a stroke.',
+      },
+    ],
     voice: 'bm_george',
     vocabulary: ['stroke', 'numb', 'slurred'],
     avatar: { model: 'avatarsdk.glb', rig: 'avatarsdk', mood: 'neutral' },
@@ -590,6 +728,14 @@ export const PATIENT_CASES: PatientCase[] = [
     ],
     teachingPoint:
       'Gradual, symmetrical hearing loss with tinnitus after years of loud noise points to noise damage. Ask about sudden onset, one-sided loss, vertigo and pulsatile tinnitus, because those need urgent work-up, and talk about hearing protection.',
+    medications: [
+      {
+        id: 'prednisolone',
+        role: 'avoid',
+        rationale:
+          'Steroids are for sudden hearing loss. Gradual noise damage does not respond to them.',
+      },
+    ],
     voice: 'am_michael',
     vocabulary: [
       'tinnitus',

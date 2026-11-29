@@ -12,22 +12,36 @@
     {
       "idx": 1,
       "version": "6",
-      "when": 1795912419457,
-      "tag": "0001_persona-chart-history",
+      "when": 1795909897512,
+      "tag": "0001_sessions",
       "breakpoints": true
     },
     {
       "idx": 2,
       "version": "6",
-      "when": 1795913485017,
-      "tag": "0002_persona-background-visibility",
+      "when": 1795912317101,
+      "tag": "0002_medications",
       "breakpoints": true
     },
     {
       "idx": 3,
       "version": "6",
+      "when": 1795912419457,
+      "tag": "0003_persona-chart-history",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1795913485017,
+      "tag": "0004_persona-background-visibility",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
       "when": 1795913874253,
-      "tag": "0003_checklist-background-visibility",
+      "tag": "0005_checklist-background-visibility",
       "breakpoints": true
     }
   ]

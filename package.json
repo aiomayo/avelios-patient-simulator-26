@@ -10,6 +10,7 @@
     "dev:agent": "tsx watch --tsconfig agent/tsconfig.json agent/main.ts dev",
     "dev:speech": "tsx --tsconfig agent/tsconfig.json scripts/speech-server.ts",
     "avatars": "tsx --tsconfig agent/tsconfig.json scripts/fetch-avatars.ts",
+    "medications": "tsx --tsconfig agent/tsconfig.json scripts/fetch-medications.ts",
     "db:generate": "drizzle-kit generate",
     "build": "nuxt build",
     "postinstall": "nuxt prepare",

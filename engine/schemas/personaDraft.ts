@@ -3,6 +3,8 @@ import { EDITABLE_FIELDS, PATIENT_VOICE_IDS, PERSONA_GENERATION } from '../confi
 import { AvatarMoodSchema, AvatarRigSchema } from './avatar'
 import { CASE_DIFFICULTIES, ChecklistCategorySchema, PATIENT_SEXES, type PatientCase } from './case'
 import { INSTRUMENT_IDS, InstrumentIdSchema } from './instrument'
+import { MEDICATION_LIMITS } from '../config/medications'
+import { MedicationIdSchema, MedicationRoleSchema } from './medication'
 
 export const EditableFieldSchema = z.enum(EDITABLE_FIELDS)
 
@@ -63,6 +65,21 @@ export const GeneratedPersonaSchema = z.object({
   teachingPoint: z
     .string()
     .describe('One or two sentences on what the student should learn from this case'),
+  medications: z
+    .array(
+      z.object({
+        id: MedicationIdSchema,
+        role: MedicationRoleSchema.describe(
+          'indicated for a first-line medicine for this patient, avoid for one that would harm them',
+        ),
+        rationale: z
+          .string()
+          .describe('One sentence on why this medicine helps or harms this patient'),
+      }),
+    )
+    .describe(
+      'Two to four first-line medicines from the catalogue that treat this patient, and up to two that a student might reach for but should avoid. Leave it empty when no medicine is part of the treatment.',
+    ),
   voice: z
     .enum(PATIENT_VOICE_IDS)
     .describe('Text to speech voice. af_ and bf_ are female, am_ and bm_ are male, b is British.'),
@@ -126,6 +143,10 @@ export const PersonaDraftSchema = z.object({
   diagnosis: DraftText,
   differentials: DraftList,
   teachingPoint: DraftText,
+  medications: z
+    .array(z.object({ id: MedicationIdSchema, role: MedicationRoleSchema, rationale: DraftText }))
+    .max(MEDICATION_LIMITS.perCase)
+    .default([]),
   voice: DraftText,
   vocabulary: DraftList.optional(),
   checklist: z

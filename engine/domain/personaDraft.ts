@@ -5,6 +5,7 @@ import {
   STOCK_AVATARS,
   type StockAvatar,
 } from '../config/personaDraft'
+import { MEDICATIONS } from '../config/medications'
 import { MAX_VOCABULARY_TERMS } from '../config/voice'
 import type { Avatar } from '../schemas/avatar'
 import type { ChecklistItem, PatientCase } from '../schemas/case'
@@ -41,6 +42,7 @@ const PERSONA_GUIDE = [
     '- In facts, give one fact per line: symptoms with onset, character and timing, past illnesses, medication, allergies, family, smoking, alcohol, work and home life. Include details that matter for the diagnosis and a few that do not. When the patient holds a fact back, say exactly when it comes out, for example "You mention it only when asked whether the pain goes anywhere else."',
     '- The patient never names the diagnosis and does not use medical words a lay person would not know.',
     '- Keep the medicine right: the story, the vitals, the differentials and the teaching point must fit the diagnosis and each other.',
+    `- In medications, pick only from this catalogue, by id: ${MEDICATIONS.map(({ id, name }) => `${id} (${name})`).join(', ')}. Mark the first-line medicines for this patient as indicated and the tempting but harmful ones as avoid, each with a one-sentence rationale.`,
     '- Give all four vitals. Mark a vital as indicated when a careful student should take it for this complaint, and explain why in the rationale either way.',
     '- Write the checklist about this patient, not a generic one: what the student must ask or do to reach the diagnosis and look after the patient. Cover all five categories and include the facts the patient holds back.',
     '- Pick a voice that fits the sex and the accent of the patient, and a mood that fits how they feel when the interview starts.',
@@ -130,6 +132,7 @@ export function sketch(draft: PersonaDraft): PersonaSketch {
     diagnosis: draft.diagnosis,
     differentials: draft.differentials,
     teachingPoint: draft.teachingPoint,
+    medications: draft.medications.map(({ id, role, rationale }) => ({ id, role, rationale })),
     voice: draft.voice,
     vocabulary: draft.vocabulary ?? [],
     checklist: draft.checklist.map(({ category, label }) => ({ category, label })),
@@ -168,6 +171,7 @@ export function toPatientCase(
     diagnosis: persona.diagnosis,
     differentials: persona.differentials,
     teachingPoint: persona.teachingPoint,
+    medications: persona.medications,
     voice: voiceFor(persona.voice, persona.sex),
     vocabulary: persona.vocabulary.slice(0, MAX_VOCABULARY_TERMS),
     checklist: checklistWithIds(persona.checklist, previousChecklist),

@@ -1,6 +1,7 @@
 import { VITAL_TEMPLATES } from '../config/cases'
 import { type PatientCase, PatientCaseSchema } from '../schemas/case'
 import { INSTRUMENT_IDS } from '../schemas/instrument'
+import { tidyCaseMedications } from './medication'
 
 export function blankCase(): PatientCase {
   return {
@@ -30,6 +31,7 @@ export function blankCase(): PatientCase {
     diagnosis: '',
     differentials: [],
     teachingPoint: '',
+    medications: [],
     voice: '',
     vocabulary: [],
     checklist: [{ id: 'item', category: 'rapport', label: '' }],
@@ -83,6 +85,7 @@ export function tidyCase(draft: PatientCase): PatientCase {
     })),
     facts: filled(draft.facts),
     differentials: filled(draft.differentials),
+    medications: tidyCaseMedications(draft.medications ?? []),
     checklist: draft.checklist
       .map((item) => ({ ...item, label: item.label.trim() }))
       .filter((item) => item.label.length > 0),

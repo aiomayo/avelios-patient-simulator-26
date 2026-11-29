@@ -27,6 +27,12 @@
             add-label="Add a differential"
             optional
           />
+          <MedicationPicker
+            v-model="draft.medications"
+            label="Treatment"
+            hint="What you would give this patient now."
+            optional
+          />
           <PaperField
             v-model="draft.reasoning"
             label="Reasoning"
@@ -65,7 +71,12 @@ function syncWide() {
 }
 
 const patient = computed(() => (store.phase === 'ended' ? store.patient : null))
-const draft = reactive<DiagnosisAnswer>({ diagnosis: '', differentials: [], reasoning: '' })
+const draft = reactive<DiagnosisAnswer>({
+  diagnosis: '',
+  differentials: [],
+  medications: [],
+  reasoning: '',
+})
 const tried = ref(false)
 const missing = computed(() => tried.value && !draft.diagnosis.trim())
 
@@ -92,6 +103,7 @@ onMounted(async () => {
   if (store.answer) {
     draft.diagnosis = store.answer.diagnosis
     draft.differentials = [...store.answer.differentials]
+    draft.medications = [...(store.answer.medications ?? [])]
     draft.reasoning = store.answer.reasoning
   }
 })

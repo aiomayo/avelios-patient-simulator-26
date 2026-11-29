@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { PATIENT_CASES } from '../engine/config/cases'
+import { MEDICATIONS } from '../engine/config/medications'
 import type { PatientCase } from '../engine/schemas/case'
 import { type Database, openDatabase } from './client'
+import { seedMedications } from './medications'
 import { migrateDatabase } from './migrate'
 import { findPersona, listPersonas, removePersona, savePersona, seedPersonas } from './personas'
 
@@ -10,6 +12,7 @@ let database: Database
 beforeEach(() => {
   database = openDatabase(':memory:')
   migrateDatabase(database)
+  seedMedications(database, MEDICATIONS)
 })
 
 afterEach(() => {
@@ -52,6 +55,7 @@ describe('savePersona', () => {
       differentials: [],
       vitals: first.vitals.slice(0, 1).map((vital) => ({ ...vital, indicated: !vital.indicated })),
       checklist: [{ id: 'greet', category: 'rapport', label: 'Greets the patient' }],
+      medications: [{ id: 'morphine', role: 'avoid', rationale: 'Edited rationale.' }],
     }
 
     savePersona(database, edited)
@@ -90,9 +94,11 @@ describe('removePersona', () => {
 
     expect(removePersona(database, first.id)).toBe(true)
     expect(removePersona(database, first.id)).toBe(false)
-    expect(database.$client.prepare('SELECT count(*) AS total FROM persona_line').get()).toEqual({
-      total: 0,
-    })
+    for (const table of ['persona_line', 'persona_medication']) {
+      expect(database.$client.prepare(`SELECT count(*) AS total FROM ${table}`).get()).toEqual({
+        total: 0,
+      })
+    }
   })
 })
 

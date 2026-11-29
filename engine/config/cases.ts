@@ -83,6 +83,35 @@ export const PATIENT_CASES: PatientCase[] = [
     differentials: ['Unstable angina', 'Pulmonary embolism', 'Aortic dissection'],
     teachingPoint:
       'Chest pain spreading to the left arm in an older woman with high blood pressure, obesity and a long smoking history is a heart attack until proven otherwise. Ex-smokers often say they do not smoke, so ask whether they ever did.',
+    medications: [
+      {
+        id: 'aspirin',
+        role: 'indicated',
+        rationale: 'A loading dose of aspirin is given as soon as a heart attack is suspected.',
+      },
+      {
+        id: 'glyceryl-trinitrate',
+        role: 'indicated',
+        rationale:
+          'GTN under the tongue eases ischaemic chest pain while her blood pressure is not low.',
+      },
+      {
+        id: 'clopidogrel',
+        role: 'indicated',
+        rationale: 'A second antiplatelet drug is given alongside aspirin in a heart attack.',
+      },
+      {
+        id: 'heparin',
+        role: 'indicated',
+        rationale: 'Heparin stops the clot in the coronary artery from growing.',
+      },
+      {
+        id: 'ibuprofen',
+        role: 'avoid',
+        rationale:
+          'Anti-inflammatory painkillers raise the risk of further heart damage and bleeding.',
+      },
+    ],
     voice: 'bf_emma',
     vocabulary: ['myocardial infarction', 'blood pressure', 'angina'],
     avatar: { model: 'mpfb.glb', rig: 'mpfb', mood: 'fear' },
@@ -163,6 +192,30 @@ export const PATIENT_CASES: PatientCase[] = [
     differentials: ['Concussion', 'Intracranial haemorrhage', 'Skull fracture'],
     teachingPoint:
       'A patient who plays down her symptoms can hide the mechanism of injury. Dizziness and headache after a fall onto the head without a helmet need a careful head injury assessment and often imaging.',
+    medications: [
+      {
+        id: 'paracetamol',
+        role: 'indicated',
+        rationale: 'Paracetamol treats the headache without affecting clotting or alertness.',
+      },
+      {
+        id: 'tranexamic-acid',
+        role: 'indicated',
+        rationale:
+          'Given within three hours of a head injury with bleeding on CT, tranexamic acid lowers the risk of death.',
+      },
+      {
+        id: 'aspirin',
+        role: 'avoid',
+        rationale: 'Aspirin makes bleeding inside the skull more likely to spread.',
+      },
+      {
+        id: 'diazepam',
+        role: 'avoid',
+        rationale:
+          'Sedation hides a falling level of consciousness, the key sign to watch after a head injury.',
+      },
+    ],
     voice: 'af_bella',
     vocabulary: ['concussion', 'helmet', 'dizzy'],
     avatar: { model: 'brunette.glb', rig: 'mpfb', mood: 'neutral' },
@@ -250,6 +303,24 @@ export const PATIENT_CASES: PatientCase[] = [
     differentials: ['COVID-19', 'Viral gastroenteritis', 'Food poisoning'],
     teachingPoint:
       'A patient with a firm self-diagnosis can steer the history. Take his idea seriously, then ask about every system yourself: no breathlessness and diarrhoea point away from a chest infection.',
+    medications: [
+      {
+        id: 'paracetamol',
+        role: 'indicated',
+        rationale: 'Paracetamol brings down the fever and eases the aches.',
+      },
+      {
+        id: 'oral-rehydration-salts',
+        role: 'indicated',
+        rationale:
+          'Oral rehydration replaces the fluid and salt he loses through fever and diarrhoea.',
+      },
+      {
+        id: 'amoxicillin',
+        role: 'avoid',
+        rationale: 'Antibiotics do nothing against a virus and can make the diarrhoea worse.',
+      },
+    ],
     voice: 'am_adam',
     vocabulary: ['Corona', 'diarrhoea', 'influenza', 'sick note'],
     avatar: { model: 'avatarsdk.glb', rig: 'avatarsdk', mood: 'angry' },
@@ -335,6 +406,25 @@ export const PATIENT_CASES: PatientCase[] = [
     differentials: ['Heat stroke', 'Dehydration', 'Meningitis'],
     teachingPoint:
       'The key details, a whole day in the sun without a cap, only come out when asked about. Ask about exposure and fluids, and check for features of heat stroke or meningitis.',
+    medications: [
+      {
+        id: 'oral-rehydration-salts',
+        role: 'indicated',
+        rationale: 'She drank only plain water all day, so she needs salt as well as fluid.',
+      },
+      {
+        id: 'sodium-chloride',
+        role: 'indicated',
+        rationale:
+          'Intravenous saline replaces fluid and salt if she cannot drink or does not improve.',
+      },
+      {
+        id: 'paracetamol',
+        role: 'avoid',
+        rationale:
+          'Her temperature comes from heat, not infection, so antipyretics do not help. Cooling does.',
+      },
+    ],
     voice: 'af_sky',
     vocabulary: ['Bundesjugendspiele', 'sunstroke', 'dizzy'],
     avatar: { model: 'avaturn.glb', rig: 'avaturn', mood: 'sad' },
@@ -417,6 +507,29 @@ export const PATIENT_CASES: PatientCase[] = [
     differentials: ['Vasovagal syncope', 'Cardiac arrhythmia', 'Seizure'],
     teachingPoint:
       'In a person with diabetes on insulin, a collapse during exercise after a skipped meal is hypoglycaemia until the blood sugar says otherwise. Ask about food, insulin and exercise together.',
+    medications: [
+      {
+        id: 'glucose-tablets',
+        role: 'indicated',
+        rationale: 'He is awake and can swallow, so fast-acting oral glucose comes first.',
+      },
+      {
+        id: 'glucose-infusion',
+        role: 'indicated',
+        rationale: 'Intravenous glucose is used if he becomes drowsy or cannot swallow safely.',
+      },
+      {
+        id: 'glucagon',
+        role: 'indicated',
+        rationale:
+          'Intramuscular glucagon raises the blood sugar when there is no drip and he cannot swallow.',
+      },
+      {
+        id: 'insulin',
+        role: 'avoid',
+        rationale: 'More insulin would push his blood sugar down further.',
+      },
+    ],
     voice: 'am_liam',
     vocabulary: ['insulin', 'diabetes', 'hypoglycaemia'],
     avatar: { model: 'avatarsdk.glb', rig: 'avatarsdk', mood: 'neutral' },
@@ -500,6 +613,31 @@ export const PATIENT_CASES: PatientCase[] = [
     differentials: ['Intracerebral haemorrhage', 'Transient ischaemic attack', 'Hypoglycaemia'],
     teachingPoint:
       'Sudden arm weakness, slurred speech and arm drift are a stroke. Find out exactly when the symptoms started, because time decides treatment, and send him to hospital straight away.',
+    medications: [
+      {
+        id: 'alteplase',
+        role: 'indicated',
+        rationale:
+          'Within 4.5 hours of onset, once CT has ruled out bleeding, thrombolysis can reverse the stroke.',
+      },
+      {
+        id: 'aspirin',
+        role: 'indicated',
+        rationale:
+          'Aspirin is started once CT has ruled out bleeding, or 24 hours after thrombolysis.',
+      },
+      {
+        id: 'heparin',
+        role: 'avoid',
+        rationale: 'Early full anticoagulation raises the risk of bleeding into the damaged brain.',
+      },
+      {
+        id: 'glucose-infusion',
+        role: 'avoid',
+        rationale:
+          'Glucose is only for a low blood sugar. A high blood sugar worsens brain damage after a stroke.',
+      },
+    ],
     voice: 'bm_george',
     vocabulary: ['stroke', 'numb', 'slurred'],
     avatar: { model: 'avatarsdk.glb', rig: 'avatarsdk', mood: 'neutral' },
@@ -514,6 +652,118 @@ export const PATIENT_CASES: PatientCase[] = [
       { id: 'pmh', category: 'background', label: 'Past medical history and medication' },
       { id: 'ice', category: 'perspective', label: 'His worries and why he came' },
       { id: 'summary', category: 'perspective', label: 'Summarises or explains what happens next' },
+    ],
+  },
+  {
+    id: 'doomguy-hearing-loss',
+    name: 'Doomguy',
+    age: 39,
+    sex: 'male',
+    occupation: 'Former UAC space marine, demon slayer',
+    setting: 'General practice',
+    complaint: 'Ringing ears and poor hearing',
+    quote: 'WHAT? Oh. My ears ring all the time, doc. And everybody mumbles now.',
+    triageNote:
+      'Ringing in both ears and trouble hearing. Arrived in green power armour and refuses to take the helmet off.',
+    vitals: [
+      {
+        instrument: 'pulse',
+        label: 'HR',
+        value: '58',
+        unit: 'bpm',
+        indicated: false,
+        rationale:
+          'A slow, steady pulse fits a very fit man and does not explain the ear symptoms.',
+      },
+      {
+        instrument: 'bp',
+        label: 'BP',
+        value: '128/82',
+        unit: 'mmHg',
+        indicated: true,
+        rationale:
+          'Tinnitus that beats with the pulse can come from high blood pressure or a vascular cause, so a normal reading is worth having.',
+      },
+      {
+        instrument: 'spo2',
+        label: 'SpO₂',
+        value: '99',
+        unit: '%',
+        indicated: false,
+        rationale: 'His breathing is fine and saturation adds nothing to an ear problem.',
+      },
+      {
+        instrument: 'temp',
+        label: 'Temp',
+        value: '36.6',
+        unit: '°C',
+        indicated: false,
+        rationale: 'No fever or ear pain, so an infection is unlikely.',
+      },
+    ],
+    difficulty: 'foundation',
+    minutes: 7,
+    greeting: 'Doc. Make it quick. The demons do not wait.',
+    manner:
+      'You are a man of very few words and almost never talk about yourself. You answer in short, gruff sentences and only say more when asked directly. You are a little too loud, because you cannot hear yourself well, and you often say "What?" when the student speaks quietly or turns away. You never take your helmet off and nobody sees your face. There is a cold rage in you, but it is for demons, not for the doctor. You warm up when the student is direct and practical. You downplay the problem and say the fight does not stop for ringing ears.',
+    facts: [
+      'Both ears have rung for about a year, a high pitched whine that is worst at night when everything is quiet.',
+      'The hearing got worse slowly on both sides. Voices in a noisy room and high voices are hardest to follow.',
+      'You fight the demons of Hell, on Mars and on Earth. Your work is very loud: the super shotgun, the chainsaw, the rocket launcher and the BFG 9000, every day. You never wear hearing protection because it slows you down.',
+      'The hearing did not go suddenly, it is the same on both sides, and you have no dizziness, ear pain or discharge. You only say this when asked.',
+      'The ringing does not beat with your pulse.',
+      'You are otherwise healthy and take no regular medicine. In a fight you sometimes use berserk packs, which make you strong enough to punch demons apart. You do not know what is in them and only mention them if asked about drugs or supplements.',
+      'You were a UAC marine. You were sent to Mars after you hit a commanding officer who ordered his troops to fire on civilians. You only say this if asked about your work history.',
+      'You live alone in your fortress. Your only companion was your pet rabbit Daisy, and the demons killed her. You do not bring her up yourself, but if the student asks about home or family you go quiet and mention her.',
+      'At home you play heavy metal records very loud. You only admit this if asked about music or other noise.',
+    ],
+    concern:
+      'You are afraid you will not hear a demon coming up behind you, and that you will be told to stop fighting.',
+    diagnosis: 'Noise-induced hearing loss with tinnitus',
+    differentials: [
+      'Age-related hearing loss',
+      'Earwax impaction',
+      'Vestibular schwannoma',
+      'Sudden sensorineural hearing loss',
+    ],
+    teachingPoint:
+      'Gradual, symmetrical hearing loss with tinnitus after years of loud noise points to noise damage. Ask about sudden onset, one-sided loss, vertigo and pulsatile tinnitus, because those need urgent work-up, and talk about hearing protection.',
+    medications: [
+      {
+        id: 'prednisolone',
+        role: 'avoid',
+        rationale:
+          'Steroids are for sudden hearing loss. Gradual noise damage does not respond to them.',
+      },
+    ],
+    voice: 'am_michael',
+    vocabulary: [
+      'tinnitus',
+      'audiogram',
+      'earplugs',
+      'chainsaw',
+      'super shotgun',
+      'BFG',
+      'UAC',
+      'Daisy',
+      'vertigo',
+    ],
+    avatar: { model: 'doomslayer.glb', rig: 'mpfb', mood: 'angry' },
+    checklist: [
+      { id: 'intro', category: 'rapport', label: 'Introduces themselves and their role' },
+      { id: 'open', category: 'rapport', label: 'Starts with an open question' },
+      { id: 'onset', category: 'complaint', label: 'How fast the hearing loss came on' },
+      { id: 'sides', category: 'complaint', label: 'Whether one or both ears are affected' },
+      { id: 'tinnitus', category: 'complaint', label: 'Character of the ringing' },
+      { id: 'noise', category: 'background', label: 'Noise at work and hearing protection' },
+      {
+        id: 'red-flags',
+        category: 'red-flags',
+        label: 'Sudden loss, vertigo, ear pain or pulsatile ringing',
+      },
+      { id: 'pmh', category: 'background', label: 'Past medical history and medication' },
+      { id: 'ice', category: 'perspective', label: 'His worry about missing a threat' },
+      { id: 'summary', category: 'perspective', label: 'Explains hearing test and protection' },
     ],
   },
 ]

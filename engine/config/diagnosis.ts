@@ -1,7 +1,7 @@
 import type { Rating } from '../schemas/debrief'
 import type { DiagnosisPart, DiagnosisTone, PrimaryVerdict } from '../schemas/diagnosis'
 
-export const DIAGNOSIS_REPORT_VERSION = 2
+export const DIAGNOSIS_REPORT_VERSION = 3
 
 export const DIAGNOSIS_FEEDBACK_LIMITS = {
   nextSteps: 3,
@@ -17,18 +17,21 @@ export const DIAGNOSIS_LIMITS = {
   diagnosis: 500,
   differential: 200,
   differentials: 8,
+  medication: 100,
   reasoning: 3000,
 } as const
 
 export const DIAGNOSIS_WEIGHTS: Record<DiagnosisPart, number> = {
-  primary: 60,
-  differentials: 25,
+  primary: 50,
+  differentials: 20,
+  treatment: 15,
   reasoning: 15,
 }
 
 export const DIAGNOSIS_PART_LABELS: Record<DiagnosisPart, string> = {
   primary: 'Diagnosis',
   differentials: 'Differentials',
+  treatment: 'Treatment',
   reasoning: 'Reasoning',
 }
 

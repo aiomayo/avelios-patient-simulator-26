@@ -1,9 +1,9 @@
+import { buildDiagnosisPrompt, buildDiagnosisReport } from '~engine/domain/diagnosis'
 import {
-  buildDiagnosisPrompt,
-  buildDiagnosisReport,
+  DiagnosisEvaluationSchema,
   type DiagnosisReport,
-} from '~engine/domain/diagnosis'
-import { DiagnosisEvaluationSchema, DiagnosisReviewRequestSchema } from '~engine/schemas/diagnosis'
+  DiagnosisReviewRequestSchema,
+} from '~engine/schemas/diagnosis'
 
 export default defineEventHandler(async (event): Promise<DiagnosisReport> => {
   const patientCase = requirePersona(event)

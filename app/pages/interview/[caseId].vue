@@ -47,11 +47,6 @@
       @frame="frame = $event"
     />
     <TranscriptStream class="min-h-0 min-w-0 flex-1" :entries="store.entries">
-      <template #empty>
-        <div class="max-w-sm">
-          <p class="text-sm leading-relaxed text-muted">{{ emptyBody }}</p>
-        </div>
-      </template>
       <template #footer>
         <ChatComposer
           v-model="draft"
@@ -106,8 +101,6 @@ const FAILURE_COPY: Record<InterviewFailureKind, { title: string; hint?: string 
   disconnected: { title: 'Connection lost' },
 }
 
-const SLOW_AFTER_MS = 15_000
-
 const route = useRoute()
 const store = useInterviewStore()
 const toast = useToast()
@@ -137,27 +130,9 @@ const frame = ref<AvatarFrame>('bust')
 const spotlight = useSpotlight(frame)
 let sending = false
 const now = ref(Date.now())
-const waitingSince = ref<number | null>(null)
 let ticker: ReturnType<typeof setInterval> | undefined
 
 const elapsedMs = computed(() => (store.startedAt === null ? 0 : now.value - store.startedAt))
-
-const slow = computed(
-  () => waitingSince.value !== null && now.value - waitingSince.value > SLOW_AFTER_MS,
-)
-
-const emptyBody = computed(() => {
-  if (slow.value) return 'This is taking longer than usual. Check that the agent is running.'
-  if (store.phase === 'live') return 'Introduce yourself and ask what brought them in.'
-  return 'Everything you both say will appear here.'
-})
-
-watch(
-  () => store.phase,
-  (phase) => {
-    waitingSince.value = phase === 'waiting' ? Date.now() : null
-  },
-)
 
 function retry() {
   store.prepare(patient)

@@ -1,14 +1,23 @@
 import { asc, count, eq, sql } from 'drizzle-orm'
 import type { BaseSQLiteDatabase } from 'drizzle-orm/sqlite-core'
+import { isMedicationId } from '../engine/domain/medication'
 import type { PatientCase } from '../engine/schemas/case'
+import type { CaseMedication } from '../engine/schemas/medication'
 import type { Database } from './client'
-import { personaChecklistItems, personaLines, personas, personaVitals } from './schema'
+import {
+  personaChecklistItems,
+  personaLines,
+  personaMedications,
+  personas,
+  personaVitals,
+} from './schema'
 
 type Writer = BaseSQLiteDatabase<'sync', unknown>
 type PersonaRow = typeof personas.$inferSelect
 type VitalRow = typeof personaVitals.$inferSelect
 type ChecklistItemRow = typeof personaChecklistItems.$inferSelect
 type LineRow = typeof personaLines.$inferSelect
+type MedicationRow = typeof personaMedications.$inferSelect
 type LineKind = LineRow['kind']
 
 function byPersona<Row extends { personaId: string }>(rows: Row[]): Map<string, Row[]> {
@@ -17,11 +26,18 @@ function byPersona<Row extends { personaId: string }>(rows: Row[]): Map<string, 
   return grouped
 }
 
+function toCaseMedications(rows: MedicationRow[]): CaseMedication[] {
+  return rows.flatMap(({ medicationId, role, rationale }) =>
+    isMedicationId(medicationId) ? [{ id: medicationId, role, rationale }] : [],
+  )
+}
+
 function toPersona(
   row: PersonaRow,
   vitals: VitalRow[],
   checklist: ChecklistItemRow[],
   lines: LineRow[],
+  medications: MedicationRow[],
 ): PatientCase {
   const linesOf = (kind: LineKind) =>
     lines.filter((line) => line.kind === kind).map((line) => line.text)
@@ -54,6 +70,7 @@ function toPersona(
     diagnosis: row.diagnosis,
     differentials: linesOf('differential'),
     teachingPoint: row.teachingPoint,
+    medications: toCaseMedications(medications),
     voice: row.voice,
     ...(vocabulary.length > 0 && { vocabulary }),
     checklist: checklist.map(({ itemId, category, label, showInInterview }) => ({
@@ -99,8 +116,23 @@ function loadPersonas(database: Database, id?: string): PatientCase[] {
       .all(),
   )
 
+  const medications = byPersona(
+    database
+      .select()
+      .from(personaMedications)
+      .where(id === undefined ? undefined : eq(personaMedications.personaId, id))
+      .orderBy(asc(personaMedications.position))
+      .all(),
+  )
+
   return rows.map((row) =>
-    toPersona(row, vitals.get(row.id) ?? [], checklist.get(row.id) ?? [], lines.get(row.id) ?? []),
+    toPersona(
+      row,
+      vitals.get(row.id) ?? [],
+      checklist.get(row.id) ?? [],
+      lines.get(row.id) ?? [],
+      medications.get(row.id) ?? [],
+    ),
   )
 }
 
@@ -117,6 +149,7 @@ function writePersona(writer: Writer, persona: PatientCase): void {
     differentials,
     vocabulary = [],
     checklist,
+    medications,
     ...fields
   } = persona
   const row = {
@@ -137,6 +170,7 @@ function writePersona(writer: Writer, persona: PatientCase): void {
   writer.delete(personaVitals).where(eq(personaVitals.personaId, id)).run()
   writer.delete(personaChecklistItems).where(eq(personaChecklistItems.personaId, id)).run()
   writer.delete(personaLines).where(eq(personaLines.personaId, id)).run()
+  writer.delete(personaMedications).where(eq(personaMedications.personaId, id)).run()
 
   if (vitals.length > 0) {
     writer
@@ -165,6 +199,27 @@ function writePersona(writer: Writer, persona: PatientCase): void {
     ...lineRows(id, 'vocabulary', vocabulary),
   ]
   if (lines.length > 0) writer.insert(personaLines).values(lines).run()
+  writeMedications(writer, id, medications)
+}
+
+export function writeMedications(
+  writer: Writer,
+  personaId: string,
+  medications: readonly CaseMedication[],
+): void {
+  if (medications.length === 0) return
+  writer
+    .insert(personaMedications)
+    .values(
+      medications.map(({ id: medicationId, role, rationale }, position) => ({
+        personaId,
+        medicationId,
+        position,
+        role,
+        rationale,
+      })),
+    )
+    .run()
 }
 
 export function listPersonas(database: Database): PatientCase[] {

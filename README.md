@@ -493,7 +493,7 @@ docs/      images for this README
 
 ## Licence and credits
 
-[MIT](LICENSE) © 2026 Sebastian Stepper
+[MIT](LICENSE) © 2026 Sebastian Stepper, Manuel Kienlein, Felix Hahn
 
 - The avatar runs on [TalkingHead](https://github.com/met4citizen/TalkingHead) by met4citizen. `pnpm avatars` downloads three stock models from that project.
 - Medication photos come from [Wikimedia Commons](https://commons.wikimedia.org).

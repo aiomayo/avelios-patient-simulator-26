@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url'
+import { VOICE_SAMPLE } from './engine/config/voiceSample'
 
 export default defineNuxtConfig({
   compatibilityDate: '2026-11-27',
@@ -17,6 +18,7 @@ export default defineNuxtConfig({
   nitro: {
     storage: {
       avatars: { driver: 'fs', base: './.data/avatars' },
+      voices: { driver: 'fs', base: `./${VOICE_SAMPLE.dir}` },
     },
   },
   alias: {

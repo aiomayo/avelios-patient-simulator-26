@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   defaultSpeechServer,
   resolveSpeechConfig,
-  resolveTtsVoice,
+  resolveTtsSpeaker,
   resolveTurnHandling,
   resolveVoiceConfig,
 } from '~engine/domain/voice'
@@ -23,6 +23,7 @@ const speech = {
     model: 'mlx-community/chatterbox-turbo-4bit',
     voice: 'default',
     caseVoices: false,
+    referenceClips: { female: 'agent/voices/female.wav', male: 'agent/voices/male.wav' },
     sampleRate: 24000,
     streaming: false,
     soundTags: true,
@@ -198,9 +199,51 @@ describe('speech server choice', () => {
     expect(config.tts.model).toBe('other/tts')
   })
 
-  it('takes the voice of the case only where the model has several voices', () => {
-    expect(resolveTtsVoice(speaches.tts, 'am_michael')).toBe('am_michael')
-    expect(resolveTtsVoice(speaches.tts)).toBe('af_heart')
-    expect(resolveTtsVoice(speech.tts, 'am_michael')).toBe('default')
+  const steffan = { voice: 'am_michael', sex: 'male' as const }
+  const gertrud = { voice: 'bf_emma', sex: 'female' as const }
+  const doomguy = { voice: 'am_michael', sex: 'male' as const, voiceSample: 'doom.wav' }
+
+  it('takes the voice of the case where the model has several voices', () => {
+    expect(resolveTtsSpeaker(speaches.tts, steffan)).toEqual({ voice: 'am_michael' })
+    expect(resolveTtsSpeaker(speaches.tts, doomguy)).toEqual({ voice: 'am_michael' })
+    expect(resolveTtsSpeaker(speaches.tts)).toEqual({ voice: 'af_heart' })
+  })
+
+  it('clones a reference clip that matches the sex where the model has one voice', () => {
+    expect(resolveTtsSpeaker(speech.tts, steffan)).toEqual({
+      voice: 'default',
+      referenceClip: 'agent/voices/male.wav',
+    })
+    expect(resolveTtsSpeaker(speech.tts, gertrud)).toEqual({
+      voice: 'default',
+      referenceClip: 'agent/voices/female.wav',
+    })
+  })
+
+  it('always sends a clip so the speech server never keeps the last speaker', () => {
+    expect(resolveTtsSpeaker(speech.tts)).toEqual({
+      voice: 'default',
+      referenceClip: 'agent/voices/female.wav',
+    })
+  })
+
+  it('clones the uploaded sample of the persona before the clip for its sex', () => {
+    expect(resolveTtsSpeaker(speech.tts, doomguy)).toEqual({
+      voice: 'default',
+      referenceClip: '.data/voices/doom.wav',
+    })
+  })
+
+  it('falls back to the clip for the sex when the uploaded sample is gone', () => {
+    const exists = (path: string) => path !== '.data/voices/doom.wav'
+    expect(resolveTtsSpeaker(speech.tts, doomguy, exists)).toEqual({
+      voice: 'default',
+      referenceClip: 'agent/voices/male.wav',
+    })
+  })
+
+  it('falls back to the plain voice when the model has no clips', () => {
+    const { referenceClips: _, ...plain } = speech.tts
+    expect(resolveTtsSpeaker(plain, doomguy)).toEqual({ voice: 'default' })
   })
 })

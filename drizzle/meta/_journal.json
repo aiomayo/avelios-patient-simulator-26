@@ -43,6 +43,13 @@
       "when": 1795913874253,
       "tag": "0005_checklist-background-visibility",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1795914078978,
+      "tag": "0006_voice_sample",
+      "breakpoints": true
     }
   ]
 }

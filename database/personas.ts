@@ -72,6 +72,7 @@ function toPersona(
     teachingPoint: row.teachingPoint,
     medications: toCaseMedications(medications),
     voice: row.voice,
+    ...(row.voiceSample && { voiceSample: row.voiceSample }),
     ...(vocabulary.length > 0 && { vocabulary }),
     checklist: checklist.map(({ itemId, category, label, showInInterview }) => ({
       id: itemId,
@@ -150,10 +151,12 @@ function writePersona(writer: Writer, persona: PatientCase): void {
     vocabulary = [],
     checklist,
     medications,
+    voiceSample,
     ...fields
   } = persona
   const row = {
     ...fields,
+    voiceSample: voiceSample ?? null,
     avatarModel: avatar.model,
     avatarRig: avatar.rig,
     avatarMood: avatar.mood,

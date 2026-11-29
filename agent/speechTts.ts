@@ -14,6 +14,7 @@ export interface SpeechTtsOptions {
   baseURL: string
   model: string
   voice: string
+  referenceAudio?: string
   streaming: boolean
   sampleRate: number
   streamingIntervalSeconds: number
@@ -69,7 +70,15 @@ class SpeechChunkedStream extends tts.ChunkedStream {
   }
 
   protected async run(): Promise<void> {
-    const { baseURL, model, voice, streaming, sampleRate, streamingIntervalSeconds } = this.#options
+    const {
+      baseURL,
+      model,
+      voice,
+      referenceAudio,
+      streaming,
+      sampleRate,
+      streamingIntervalSeconds,
+    } = this.#options
     const requestId = shortuuid()
     const idle = new AbortController()
     let timer: ReturnType<typeof setTimeout> | undefined
@@ -92,6 +101,7 @@ class SpeechChunkedStream extends tts.ChunkedStream {
         body: JSON.stringify({
           model,
           voice,
+          ...(referenceAudio ? { ref_audio: referenceAudio } : {}),
           input: this.inputText,
           response_format: 'pcm',
           ...(streaming ? { stream: true, streaming_interval: streamingIntervalSeconds } : {}),

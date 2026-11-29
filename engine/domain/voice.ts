@@ -1,4 +1,7 @@
 import { TURN_DEFAULTS, VOICE_DEFAULTS } from '../config/voice'
+import { BUNDLED_SPEAKER_CLIPS } from '../config/voiceSample'
+import type { PatientCase } from '../schemas/case'
+import { voiceSamplePath } from './voiceSample'
 import { type SpeechEnv, SpeechEnvSchema, VoiceEnvSchema } from '../schemas/voice'
 
 export type AnthropicEffort = 'low' | 'medium' | 'high'
@@ -32,6 +35,7 @@ export interface TtsConfig {
   model: string
   voice: string
   caseVoices: boolean
+  referenceClips?: Record<PatientCase['sex'], string>
   sampleRate: number
   streaming: boolean
   soundTags: boolean
@@ -109,6 +113,7 @@ function toSpeechConfig(env: SpeechEnv, host?: SpeechHost): SpeechConfig {
       model: env.MLX_TTS_MODEL,
       voice: VOICE_DEFAULTS.mlxVoice,
       caseVoices: false,
+      referenceClips: BUNDLED_SPEAKER_CLIPS,
       sampleRate: VOICE_DEFAULTS.mlxSampleRate,
       streaming: env.MLX_TTS_STREAM ?? false,
       soundTags: true,
@@ -120,8 +125,24 @@ export function resolveSpeechConfig(env: Env, host?: SpeechHost): SpeechConfig {
   return toSpeechConfig(SpeechEnvSchema.parse(env), host)
 }
 
-export function resolveTtsVoice(tts: TtsConfig, caseVoice?: string): string {
-  return tts.caseVoices ? (caseVoice ?? tts.voice) : tts.voice
+export interface TtsSpeaker {
+  voice: string
+  referenceClip?: string
+}
+
+export function resolveTtsSpeaker(
+  tts: TtsConfig,
+  patient?: Pick<PatientCase, 'voice' | 'sex' | 'voiceSample'>,
+  sampleExists: (path: string) => boolean = () => true,
+): TtsSpeaker {
+  if (tts.caseVoices) return { voice: patient?.voice ?? tts.voice }
+  if (!tts.referenceClips) return { voice: tts.voice }
+  const own = patient?.voiceSample && voiceSamplePath(patient.voiceSample)
+  if (own && sampleExists(own)) return { voice: tts.voice, referenceClip: own }
+  return {
+    voice: tts.voice,
+    referenceClip: tts.referenceClips[patient?.sex ?? VOICE_DEFAULTS.defaultSpeakerSex],
+  }
 }
 
 export function resolveVoiceConfig(env: Env, host?: SpeechHost): VoiceConfig {

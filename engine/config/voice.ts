@@ -12,6 +12,7 @@ export const VOICE_DEFAULTS = {
   mlxUrl: 'http://localhost:8001',
   mlxTtsModel: 'mlx-community/chatterbox-turbo-4bit',
   mlxVoice: 'default',
+  defaultSpeakerSex: 'female',
   mlxSampleRate: 24000,
   mlxTtsStreamingIntervalSeconds: 0.5,
   mlxSttModel: 'mlx-community/nemotron-3.5-asr-streaming-0.6b-8bit',

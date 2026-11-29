@@ -68,6 +68,7 @@
         plain
         :error="error('voice')"
       />
+      <PersonaVoiceSample v-model="file.voiceSample" class="sample" :error="error('voiceSample')" />
     </div>
 
     <div class="story">
@@ -151,6 +152,10 @@ function error(path: string) {
 .story {
   display: grid;
   gap: 1.125rem;
+}
+
+.sample {
+  grid-column: 1 / -1;
 }
 
 @media (min-width: 40rem) {

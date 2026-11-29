@@ -42,6 +42,7 @@ export const personas = sqliteTable(
     diagnosis: text().notNull(),
     teachingPoint: text('teaching_point').notNull(),
     voice: text().notNull(),
+    voiceSample: text('voice_sample'),
     createdAt: text('created_at')
       .notNull()
       .default(sql`(datetime('now'))`),

@@ -34,6 +34,10 @@ export const VitalSchema = z.object({
   rationale: z.string().min(1),
 })
 
+export const VoiceSampleFileSchema = z.string().regex(/^[\w-]+\.wav$/)
+
+export const VoiceSampleUploadSchema = z.object({ voiceSample: VoiceSampleFileSchema })
+
 export const CaseSummarySchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
@@ -60,6 +64,7 @@ export const PatientCaseSchema = CaseSummarySchema.extend({
   teachingPoint: z.string().min(1),
   medications: z.array(CaseMedicationSchema).max(MEDICATION_LIMITS.perCase).default([]),
   voice: z.string().min(1),
+  voiceSample: VoiceSampleFileSchema.optional(),
   vocabulary: z.array(z.string().min(1)).optional(),
   checklist: z.array(ChecklistItemSchema).min(1),
 })
@@ -77,3 +82,4 @@ export type Vital = z.infer<typeof VitalSchema>
 export type CaseSummary = z.infer<typeof CaseSummarySchema>
 export type CaseAdmission = z.infer<typeof CaseAdmissionSchema>
 export type PatientCase = z.infer<typeof PatientCaseSchema>
+export type VoiceSampleUpload = z.infer<typeof VoiceSampleUploadSchema>

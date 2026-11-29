@@ -64,6 +64,14 @@ describe('savePersona', () => {
     expect(listPersonas(database)).toHaveLength(1)
   })
 
+  it('stores an uploaded voice sample and clears it again', () => {
+    savePersona(database, { ...first, voiceSample: 'doom.wav' })
+    expect(findPersona(database, first.id)?.voiceSample).toBe('doom.wav')
+
+    savePersona(database, first)
+    expect(findPersona(database, first.id)).toEqual(first)
+  })
+
   it('writes nothing when a value breaks a constraint', () => {
     savePersona(database, first)
 

@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { TransformStream } from 'node:stream/web'
 import {
@@ -29,11 +30,12 @@ import {
   type ToolSpeechLedger,
   type SttConfig,
   type TtsConfig,
+  type TtsSpeaker,
   VOICE_DEFAULTS,
   type VoiceConfig,
   buildPatientInstructions,
   defaultPatientInstructions,
-  resolveTtsVoice,
+  resolveTtsSpeaker,
   buildSttPrompt,
   buildSttVocabulary,
   collapseRepetition,
@@ -161,10 +163,11 @@ function createStt(stt: SttConfig, vocabulary: string[]) {
   })
 }
 
-function createTts(tts: TtsConfig, voice: string) {
+function createTts(tts: TtsConfig, speaker: TtsSpeaker) {
   return new SpeechTTS({
     ...tts,
-    voice,
+    voice: speaker.voice,
+    referenceAudio: speaker.referenceClip && resolve(speaker.referenceClip),
     streamingIntervalSeconds: VOICE_DEFAULTS.mlxTtsStreamingIntervalSeconds,
   })
 }
@@ -361,7 +364,7 @@ export default defineAgent({
     const tools = bodyTools || cameraTools ? { ...bodyTools, ...cameraTools } : undefined
 
     const vocabulary = buildSttVocabulary(patientCase)
-    const speechVoice = resolveTtsVoice(config.tts, patientCase?.voice)
+    const speaker = resolveTtsSpeaker(config.tts, patientCase, (path) => existsSync(path))
     const turn = resolveTurnHandling()
     const retry = { retryIntervalMs: VOICE_DEFAULTS.retryIntervalMs }
 
@@ -369,7 +372,7 @@ export default defineAgent({
       vad: new inference.VAD(),
       stt: createStt(config.stt, vocabulary),
       llm: createLlm(config.llm, snapshots),
-      tts: createTts(config.tts, speechVoice),
+      tts: createTts(config.tts, speaker),
       turnHandling: {
         turnDetection: new inference.TurnDetector(turn.turnDetector),
         endpointing: turn.endpointing,
@@ -446,7 +449,7 @@ export default defineAgent({
 
     publishDebug({
       kind: 'pipeline',
-      pipeline: describePipeline(config, speechVoice),
+      pipeline: describePipeline(config, speaker.referenceClip ?? speaker.voice),
       persona: describePersona(patientCase, config),
       runtime: {
         agents: version,

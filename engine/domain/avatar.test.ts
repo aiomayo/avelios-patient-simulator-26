@@ -147,6 +147,8 @@ describe('moveBody', () => {
         gaze: 'student',
         hands: 'rest',
         limbs: {},
+        head_angle: null,
+        torso: null,
         pace: 'normal',
       },
       releases: { limbs: {} },
@@ -281,7 +283,7 @@ describe('moveBody', () => {
     )
   })
 
-  const forward = { raise: 90, direction: 'front', bend: 0 } as const
+  const forward = { raise: 90, heading: 0, bend: 0 } as const
 
   it('holds both arms out in one command', () => {
     const step = at(start, { limbs: [{ limb: 'both_arms', raise: 90, palm: 'down' }], hold: true })
@@ -308,7 +310,7 @@ describe('moveBody', () => {
     })
     expect(next.state.body.limbs).toEqual({
       left_arm: forward,
-      right_arm: { raise: 180, direction: 'side', bend: 0 },
+      right_arm: { raise: 180, heading: 90, bend: 0 },
     })
   })
 
@@ -345,6 +347,44 @@ describe('moveBody', () => {
     const resting = at(posed, { hands: 'rest' }).state
     expect(resting.body.limbs).toEqual({ right_leg: { ...forward, raise: 20 } })
     expect(Object.keys(resting.releases.limbs)).toEqual(['right_leg'])
+  })
+
+  it('tilts the head and leans for a while, then straightens up', () => {
+    const step = at(start, {
+      head_angle: { tilt: 20, turn: -10 },
+      torso: { lean: 15 },
+      seconds: 4,
+    })
+    expect(step.state.body.head_angle).toEqual({ tilt: 20, turn: -10 })
+    expect(step.state.body.torso).toEqual({ lean: 15 })
+    const due = arrivalMs(rest, step.state.body) + 4000
+    expect(nextRelease(step.state)).toBe(due)
+    expect(releaseBody(step.state, due - 1)).toBeNull()
+    const released = releaseBody(step.state, due)
+    expect(released?.state.body.head_angle).toBeNull()
+    expect(released?.state.body.torso).toBeNull()
+    expect(describeBody(step, 0)).toContain(
+      'head turned 10° to your right, tilted 20° to your left; upper body leaning 15° forward',
+    )
+    expect(describeBody(step, 0)).toContain('you straighten your head, straighten up on your own')
+  })
+
+  it('holds a head angle and straightens it again with zeros', () => {
+    const tilted = held({ head_angle: { bow: 10 }, torso: { twist: 30 } })
+    expect(nextRelease(tilted)).toBeNull()
+    const straight = at(tilted, { head_angle: { bow: 0 }, torso: { twist: 0, lean: 0 } })
+    expect(straight.state.body).toMatchObject({ head_angle: null, torso: null })
+    expect(nextRelease(straight.state)).toBeNull()
+  })
+
+  it('stops the head and torso at what they can do and says so', () => {
+    const step = at(start, { head_angle: { turn: 120 }, torso: { side: -30 }, hold: true })
+    expect(step.state.body.head_angle).toEqual({ turn: 70 })
+    expect(step.state.body.torso).toEqual({ side: -12 })
+    expect(step.move.notes).toEqual([
+      'Your head stopped turned 70° to your left, as far as it goes.',
+      'Your upper body stopped bent 12° to your right, as far as it goes.',
+    ])
   })
 
   it('produces moves the frontend schema accepts', () => {
@@ -454,8 +494,8 @@ describe('chooseFrame', () => {
   })
 
   it('shows the whole body for a posed leg and the arms for posed arms', () => {
-    const leg = { left_leg: { raise: 30, direction: 'front', bend: 0 } } as const
-    const arm = { right_arm: { raise: 30, direction: 'side', bend: 0 } } as const
+    const leg = { left_leg: { raise: 30, heading: 0, bend: 0 } } as const
+    const arm = { right_arm: { raise: 30, heading: 90, bend: 0 } } as const
     expect(chooseFrame({ ...still, hands: 'point', limbs: leg })).toBe('full')
     expect(chooseFrame({ ...still, eyes: 'closed', limbs: arm })).toBe('raised')
     expect(chooseFrame({ ...still, hands: 'shrug', limbs: arm })).toBe('waist')

@@ -1,4 +1,4 @@
-import { SELF_VIEW } from '../config/camera'
+import { CAMERA_DEFAULTS, SELF_VIEW } from '../config/camera'
 import { clamp } from './clamp'
 
 export interface Timed {
@@ -13,6 +13,11 @@ export interface SpeechWindow {
 export interface SnapshotLimits {
   maxPhotos: number
   freshMs: number
+}
+
+export interface SnapshotEncoding {
+  width: number
+  quality: number
 }
 
 const JUST_NOW_MS = 750
@@ -66,6 +71,12 @@ export function pickSnapshotFrames<T extends Timed>(
     if (frame && !picked.includes(frame) && picked.length < limits.maxPhotos) picked.push(frame)
   }
   return picked.sort((a, b) => a.at - b.at)
+}
+
+export function snapshotEncoding(index: number, count: number): SnapshotEncoding {
+  return index === count - 1
+    ? { width: CAMERA_DEFAULTS.detailWidth, quality: CAMERA_DEFAULTS.detailQuality }
+    : { width: CAMERA_DEFAULTS.maxWidth, quality: CAMERA_DEFAULTS.jpegQuality }
 }
 
 function spokeAt(at: number, speech: SpeechWindow | null, now: number): boolean {

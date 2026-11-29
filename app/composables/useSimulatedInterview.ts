@@ -89,6 +89,48 @@ const GENERIC_SCRIPT: ScriptLine[] = [
       reason: 'The student asked him to lift his leg',
     },
   },
+  { speaker: 'student', text: 'Can you copy me? Peace sign with your right hand.' },
+  {
+    speaker: 'patient',
+    text: 'Peace.',
+    move: {
+      limbs: [
+        {
+          limb: 'right_arm',
+          raise: 150,
+          bend: 30,
+          palm: 'forward',
+          fingers: { thumb: 100, index: 0, middle: 0, ring: 100, pinky: 100 },
+          spread: 60,
+        },
+      ],
+      head_angle: { tilt: 20 },
+      seconds: 5,
+      reason: 'Copies the peace sign and head tilt',
+    },
+  },
+  { speaker: 'student', text: 'Now both hands up, like this, and lean towards me.' },
+  {
+    speaker: 'patient',
+    text: 'Like this?',
+    move: {
+      limbs: [
+        {
+          limb: 'both_arms',
+          raise: 90,
+          direction: 'side',
+          bend: 90,
+          rotation: 90,
+          wrist: 40,
+          shrug: 60,
+          hand: 'open',
+        },
+      ],
+      torso: { lean: 20, twist: 30 },
+      seconds: 6,
+      reason: 'Copies the goal-post arms and the lean',
+    },
+  },
 ]
 
 const SIMULATED_PIPELINE = {

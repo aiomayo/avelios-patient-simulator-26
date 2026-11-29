@@ -12,6 +12,7 @@ import {
   type AvatarCue,
 } from '~engine/domain/avatar'
 import { easeLimb, limbParts, limbSteps, type LimbStep } from '~engine/domain/limbs'
+import { postureControls } from '~engine/domain/posture'
 import {
   NO_INSETS,
   frameTarget,
@@ -294,6 +295,9 @@ export function useTalkingHead(host: Ref<HTMLElement | null>, source: TalkingHea
         next.set('bodyRotateX', 0)
         next.set('bodyRotateY', 0)
       }
+    }
+    for (const [key, value] of Object.entries(postureControls(body, pose?.head))) {
+      if (!movingHead || key.startsWith('body')) next.set(key, value)
     }
     for (const key of fixed.keys()) if (!next.has(key)) head.setFixedValue(key, null)
     for (const [key, value] of next) if (fixed.get(key) !== value) head.setFixedValue(key, value)

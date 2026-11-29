@@ -8,9 +8,10 @@ import {
   pickSnapshotFrames,
   resizeSelfView,
   shouldSample,
+  snapshotEncoding,
   trimFrames,
 } from '~engine/domain/camera'
-import { SELF_VIEW } from '~engine/config/camera'
+import { CAMERA_DEFAULTS, SELF_VIEW } from '~engine/config/camera'
 
 const limits = { maxPhotos: 3, freshMs: 2000 }
 
@@ -142,5 +143,19 @@ describe('resizeSelfView', () => {
   it('shrinks a saved size that no longer fits the screen', () => {
     expect(fitSelfView(500, 300)).toBe(260)
     expect(fitSelfView(150, 1400)).toBe(150)
+  })
+})
+
+describe('snapshotEncoding', () => {
+  it('sends the newest photo sharper than the older ones', () => {
+    expect(snapshotEncoding(2, 3)).toEqual({
+      width: CAMERA_DEFAULTS.detailWidth,
+      quality: CAMERA_DEFAULTS.detailQuality,
+    })
+    expect(snapshotEncoding(0, 3)).toEqual({
+      width: CAMERA_DEFAULTS.maxWidth,
+      quality: CAMERA_DEFAULTS.jpegQuality,
+    })
+    expect(snapshotEncoding(0, 1).width).toBe(CAMERA_DEFAULTS.detailWidth)
   })
 })

@@ -1,6 +1,7 @@
 import { Euler, Matrix4, Quaternion, Vector3, type Object3D } from 'three'
 import type { BonePositions, Vec3 } from '~engine/domain/framing'
-import { limbDirections } from '~engine/domain/limbs'
+import { SHRUG_MAX_DEGREES } from '~engine/config/avatar'
+import { handCurls, limbDirections } from '~engine/domain/limbs'
 import { LIMB_SIDES, type LimbPose, type LimbPoses, type LimbSide } from '~engine/schemas/avatar'
 
 export type FindBone = (name: string) => Object3D | undefined
@@ -68,7 +69,8 @@ const CHAINS: Record<LimbSide, Chain> = {
 
 const ARM_BONES = ['Shoulder', 'Arm', 'ForeArm', 'Hand']
 const LEG_BONES = ['UpLeg', 'Leg', 'Foot', 'ToeBase']
-const REST: LimbPose = { raise: 0, direction: 'front', bend: 0 }
+const REST: LimbPose = { raise: 0, heading: 0, bend: 0 }
+const DEGREE = Math.PI / 180
 const STRAIGHT_TWIST = Math.cos((10 * Math.PI) / 180)
 const HANG_UNTIL = 45
 const CLAVICLE_FROM = 90
@@ -141,9 +143,35 @@ function palmNormal(chain: Chain, find: FindBone): Vector3 | null {
 
 const ELEVATED = withBothHands({ 'LeftShoulder.rotation': ELEVATED_SHOULDER })
 
-function clavicleRotation(clavicle: string, pose: LimbPose, straight: GestureTemplate): Quaternion {
+function clavicleRotation(
+  chain: Chain,
+  pose: LimbPose,
+  straight: GestureTemplate,
+  forward: Vector3,
+): Quaternion {
+  const clavicle = chain.clavicle!
   const lift = Math.min(1, Math.max(0, (pose.raise - CLAVICLE_FROM) / (180 - CLAVICLE_FROM)))
-  return rotationOf(straight, clavicle).slerp(rotationOf(ELEVATED, clavicle), lift)
+  const rotation = rotationOf(straight, clavicle).slerp(rotationOf(ELEVATED, clavicle), lift)
+  if (!pose.shrug) return rotation
+  const side = chain.prefix === 'Left' ? 1 : -1
+  const angle = side * (pose.shrug / 100) * SHRUG_MAX_DEGREES * DEGREE
+  return new Quaternion().setFromAxisAngle(forward.normalize(), angle).multiply(rotation)
+}
+
+function wristRotation(
+  chain: Chain,
+  pose: LimbPose,
+  find: FindBone,
+  straight: GestureTemplate,
+): QuaternionProp | null {
+  if (!pose.wrist) return null
+  const middle = find(`${chain.prefix}HandMiddle1`)
+  const normal = palmNormal(chain, find)
+  if (!middle || !normal) return null
+  const along = middle.position.clone().normalize()
+  const axis = new Vector3().crossVectors(normal, along).normalize()
+  const bend = new Quaternion().setFromAxisAngle(axis, pose.wrist * DEGREE)
+  return quaternionProp(rotationOf(straight, chain.end).multiply(bend))
 }
 
 function solveLimb(
@@ -169,7 +197,7 @@ function solveLimb(
   const props: PoseTemplate = {}
 
   const parent = chain.clavicle
-    ? clavicleRotation(chain.clavicle, pose, straight)
+    ? clavicleRotation(chain, pose, straight, toTrunk({ x: 0, y: 0, z: 1 }))
     : new Quaternion()
   if (chain.clavicle) props[`${chain.clavicle}.quaternion`] = quaternionProp(parent)
 
@@ -202,15 +230,18 @@ function solveLimb(
 
   props[`${chain.upper}.quaternion`] = quaternionProp(parent.clone().invert().multiply(upperQ))
   props[`${chain.lower}.quaternion`] = quaternionProp(upperQ.clone().invert().multiply(lowerQ))
+  const wrist = wristRotation(chain, pose, find, straight)
+  if (wrist) props[`${chain.end}.quaternion`] = wrist
   for (const bone of new Set([chain.end, chain.tip])) {
     const rotation = straight[`${bone}.rotation`]
-    if (rotation) props[`${bone}.rotation`] = rotation
+    if (rotation && !(wrist && bone === chain.end)) props[`${bone}.rotation`] = rotation
   }
   return props
 }
 
 function handShape(side: LimbSide, pose: LimbPose): GestureTemplate {
-  const shape = pose.hand ? HAND_SHAPES[pose.hand] : {}
+  const curls = handCurls(pose)
+  const shape = curls ? fingerTemplate(curls) : pose.hand ? HAND_SHAPES[pose.hand] : {}
   return CHAINS[side].prefix === 'Left' ? shape : mirrored(shape)
 }
 

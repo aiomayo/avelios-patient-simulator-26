@@ -35,6 +35,7 @@ import type {
 } from '../schemas/avatar'
 import { LIMB_SIDES } from '../schemas/avatar'
 import { describeLimbs, limbSteps, resolveLimbs } from './limbs'
+import { describePosture, limitHeadAngle, limitTorso } from './posture'
 
 export type AvatarAttention = 'student' | 'away' | 'rest'
 
@@ -80,7 +81,10 @@ export function avatarCue(input: AvatarCueInput): AvatarCue {
   if (!input.live) return { speaking: false, attention: 'rest' }
   if (input.patientState === 'speaking') return { speaking: true, attention: 'student' }
   if (input.patientState === 'thinking') return { speaking: false, attention: 'away' }
-  return { speaking: false, attention: input.studentSpeaking ? 'student' : 'rest' }
+  return {
+    speaking: false,
+    attention: input.studentSpeaking ? 'student' : 'rest',
+  }
 }
 
 export function gazeToward(origin: Point, pointer: Point, reach: number): Gaze {
@@ -90,7 +94,10 @@ export function gazeToward(origin: Point, pointer: Point, reach: number): Gaze {
   const distance = Math.hypot(x, y)
   if (!Number.isFinite(distance) || distance === 0) return { yaw: 0, pitch: 0 }
   const scale = distance > 1 ? 1 / distance : 1
-  return { yaw: x * scale * GAZE_LIMITS.yaw, pitch: y * scale * GAZE_LIMITS.pitch }
+  return {
+    yaw: x * scale * GAZE_LIMITS.yaw,
+    pitch: y * scale * GAZE_LIMITS.pitch,
+  }
 }
 
 export function initialBody(mood: AvatarMood): AvatarBody {
@@ -101,6 +108,8 @@ export function initialBody(mood: AvatarMood): AvatarBody {
     gaze: 'student',
     hands: 'rest',
     limbs: {},
+    head_angle: null,
+    torso: null,
     pace: 'normal',
   }
 }
@@ -114,6 +123,8 @@ export interface BodyReleases {
   face?: BodyRelease
   gaze?: BodyRelease
   hands?: BodyRelease
+  head_angle?: BodyRelease
+  torso?: BodyRelease
   limbs: Partial<Record<LimbSide, BodyRelease>>
 }
 
@@ -156,7 +167,9 @@ function momentSeconds(seconds: number | undefined): number {
   return Math.min(BODY_MOMENT_LIMITS.max, Math.max(BODY_MOMENT_LIMITS.min, seconds))
 }
 
-type TimedPart = 'face' | 'gaze' | 'hands'
+const TIMED_PARTS = ['face', 'gaze', 'hands', 'head_angle', 'torso'] as const
+
+type TimedPart = (typeof TIMED_PARTS)[number]
 
 export function arrivalMs(from: AvatarBody, to: AvatarBody): number {
   const travel = limbSteps(from.limbs, to.limbs, to.pace).reduce((sum, step) => sum + step.ms, 0)
@@ -167,8 +180,15 @@ export function arrivalMs(from: AvatarBody, to: AvatarBody): number {
 export function moveBody(state: BodyState, command: BodyCommand, now: number): BodyStep {
   const hold = command.hold === true
   const body = state.body
-  const next: AvatarBody = { ...body, limbs: { ...body.limbs }, pace: command.pace ?? 'normal' }
-  const releases: BodyReleases = { ...state.releases, limbs: { ...state.releases.limbs } }
+  const next: AvatarBody = {
+    ...body,
+    limbs: { ...body.limbs },
+    pace: command.pace ?? 'normal',
+  }
+  const releases: BodyReleases = {
+    ...state.releases,
+    limbs: { ...state.releases.limbs },
+  }
   const timed: TimedPart[] = []
   const timedLimbs: LimbSide[] = []
   const moment: Omit<BodyMoment, 'seconds'> = {}
@@ -208,6 +228,22 @@ export function moveBody(state: BodyState, command: BodyCommand, now: number): B
 
   if (command.head) moment.head = command.head
 
+  if (command.head_angle) {
+    const limited = limitHeadAngle(command.head_angle)
+    notes.push(...limited.notes)
+    delete releases.head_angle
+    next.head_angle = limited.angles
+    if (limited.angles && !hold) timed.push('head_angle')
+  }
+
+  if (command.torso) {
+    const limited = limitTorso(command.torso)
+    notes.push(...limited.notes)
+    delete releases.torso
+    next.torso = limited.angles
+    if (limited.angles && !hold) timed.push('torso')
+  }
+
   if (command.limbs) {
     const resolved = resolveLimbs(command.limbs)
     notes.push(...resolved.notes)
@@ -233,7 +269,10 @@ export function moveBody(state: BodyState, command: BodyCommand, now: number): B
 
   const seconds = momentSeconds(command.seconds)
   if (timed.length > 0 || timedLimbs.length > 0) {
-    const release = { at: now + arrivalMs(body, next) + seconds * 1000, pace: next.pace }
+    const release = {
+      at: now + arrivalMs(body, next) + seconds * 1000,
+      pace: next.pace,
+    }
     for (const part of timed) releases[part] = release
     for (const side of timedLimbs) releases.limbs[side] = release
   }
@@ -259,7 +298,10 @@ function slowest(paces: readonly BodyPace[]): BodyPace {
 
 export function releaseBody(state: BodyState, now: number): BodyStep | null {
   const next: AvatarBody = { ...state.body, limbs: { ...state.body.limbs } }
-  const releases: BodyReleases = { ...state.releases, limbs: { ...state.releases.limbs } }
+  const releases: BodyReleases = {
+    ...state.releases,
+    limbs: { ...state.releases.limbs },
+  }
   const paces: BodyPace[] = []
   if (due(releases.face, now)) {
     paces.push(releases.face.pace)
@@ -276,6 +318,16 @@ export function releaseBody(state: BodyState, now: number): BodyStep | null {
     next.hands = 'rest'
     delete releases.hands
   }
+  if (due(releases.head_angle, now)) {
+    paces.push(releases.head_angle.pace)
+    next.head_angle = null
+    delete releases.head_angle
+  }
+  if (due(releases.torso, now)) {
+    paces.push(releases.torso.pace)
+    next.torso = null
+    delete releases.torso
+  }
   for (const side of LIMB_SIDES) {
     const release = releases.limbs[side]
     if (!due(release, now)) continue
@@ -285,7 +337,10 @@ export function releaseBody(state: BodyState, now: number): BodyStep | null {
   }
   if (paces.length === 0) return null
   next.pace = slowest(paces)
-  return { state: { body: next, releases }, move: { body: next, moment: null } }
+  return {
+    state: { body: next, releases },
+    move: { body: next, moment: null },
+  }
 }
 
 export function nextRelease(state: BodyState): number | null {
@@ -305,12 +360,14 @@ const RELEASE_LABELS: Record<TimedPart, string> = {
   face: 'relax your face',
   gaze: 'look back at the student',
   hands: 'rest your hands',
+  head_angle: 'straighten your head',
+  torso: 'straighten up',
 }
 
 function releaseParts(releases: BodyReleases, at: number): string[] {
-  const parts = (['face', 'gaze', 'hands'] as const)
-    .filter((part) => releases[part]?.at === at)
-    .map((part) => RELEASE_LABELS[part])
+  const parts = TIMED_PARTS.filter((part) => releases[part]?.at === at).map(
+    (part) => RELEASE_LABELS[part],
+  )
   for (const { pair, sides } of LIMB_PAIRS) {
     const lowered = sides.filter((side) => releases.limbs[side]?.at === at)
     if (lowered.length === sides.length) parts.push(`lower ${pair}`)
@@ -397,6 +454,7 @@ export function describeBody(step: BodyStep, now: number): string {
     `face ${FACE_LABELS[body.face]}`,
     `eyes ${body.eyes}`,
     GAZE_LABELS[body.gaze],
+    ...describePosture(body),
     ...(body.hands === 'rest' && armsPosed ? [] : [HANDS_LABELS[body.hands]]),
     ...limbs,
   ].join('; ')

@@ -100,6 +100,7 @@ export const DebugMessageSchema = z.discriminatedUnion('kind', [
     kind: z.literal('look'),
     reason: z.string(),
     photos: z.number().int().nonnegative(),
+    width: z.number().int().positive().optional(),
   }),
   z.object({
     kind: z.literal('error'),
@@ -131,6 +132,7 @@ export interface DebugLook {
   index: number
   reason: string
   photos: number
+  width?: number
 }
 
 export interface DebugSttStats {

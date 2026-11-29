@@ -1,21 +1,26 @@
 import { describe, expect, it } from 'vitest'
 import {
   describeLimbs,
+  directionLabel,
   easeLimb,
   expandLimbs,
+  handCurls,
   limbDirections,
   limbParts,
   limbSteps,
   limbSwing,
   limitLimb,
+  raiseLimit,
   resolveLimbs,
 } from '~engine/domain/limbs'
-import { LIMB_MOTION } from '~engine/config/avatar'
+import { LIMB_DIRECTION_DEGREES, LIMB_MOTION } from '~engine/config/avatar'
 import type { Vec3 } from '~engine/domain/framing'
-import type { BodyPace, LimbPose } from '~engine/schemas/avatar'
+import type { BodyPace, LimbDirection, LimbPose } from '~engine/schemas/avatar'
 
-function pose(raise: number, extra: Partial<LimbPose> = {}): LimbPose {
-  return { raise, direction: 'front', bend: 0, ...extra }
+type PoseExtra = Partial<LimbPose> & { direction?: LimbDirection }
+
+function pose(raise: number, { direction = 'front', ...extra }: PoseExtra = {}): LimbPose {
+  return { raise, heading: LIMB_DIRECTION_DEGREES[direction], bend: 0, ...extra }
 }
 
 function expectNear(actual: Vec3 | null, expected: Vec3) {
@@ -97,6 +102,27 @@ describe('limbDirections', () => {
     expect(limbDirections('left_arm', pose(90)).palm).toBeNull()
   })
 
+  it('turns a bent forearm up with outward rotation and down with inward rotation', () => {
+    for (const side of ['left_arm', 'right_arm'] as const) {
+      const goalPost = pose(90, { direction: 'side', bend: 90, rotation: 90 })
+      expectNear(limbDirections(side, goalPost).lower, UP)
+      const lowered = pose(90, { direction: 'side', bend: 90, rotation: -90 })
+      expectNear(limbDirections(side, lowered).lower, DOWN)
+    }
+  })
+
+  it('keeps the upper segment where it is when rotating', () => {
+    const plain = limbDirections('right_arm', pose(70, { heading: 30, bend: 60 }))
+    const turned = limbDirections('right_arm', pose(70, { heading: 30, bend: 60, rotation: 45 }))
+    expectNear(turned.upper, plain.upper)
+  })
+
+  it('takes an exact heading between the named directions', () => {
+    const between = limbDirections('left_arm', pose(90, { heading: 30 })).upper
+    expect(between.x).toBeCloseTo(Math.sin(Math.PI / 6))
+    expect(between.z).toBeCloseTo(Math.cos(Math.PI / 6))
+  })
+
   it('returns unit vectors', () => {
     const { upper, lower } = limbDirections(
       'right_arm',
@@ -130,7 +156,7 @@ describe('expandLimbs', () => {
 describe('limitLimb', () => {
   it('fills in the defaults', () => {
     expect(limitLimb('left_arm', { limb: 'left_arm', raise: 90 })).toEqual({
-      pose: { raise: 90, direction: 'front', bend: 0 },
+      pose: { raise: 90, heading: 0, bend: 0 },
       notes: [],
     })
   })
@@ -158,7 +184,7 @@ describe('limitLimb', () => {
     expect(limitLimb('left_arm', { limb: 'left_arm', raise: 0 }).pose).toBeNull()
     expect(limitLimb('left_arm', { limb: 'left_arm', raise: 0, hand: 'fist' }).pose).toEqual({
       raise: 0,
-      direction: 'front',
+      heading: 0,
       bend: 0,
       hand: 'fist',
     })
@@ -167,7 +193,108 @@ describe('limitLimb', () => {
   it('ignores hand shapes on legs', () => {
     expect(
       limitLimb('left_leg', { limb: 'left_leg', raise: 30, hand: 'fist', palm: 'up' }).pose,
-    ).toEqual({ raise: 30, direction: 'front', bend: 0 })
+    ).toEqual({ raise: 30, heading: 0, bend: 0 })
+  })
+})
+
+describe('limitLimb with fine controls', () => {
+  it('lets heading win over direction', () => {
+    const arm = limitLimb('left_arm', {
+      limb: 'left_arm',
+      raise: 90,
+      direction: 'side',
+      heading: 30,
+    })
+    expect(arm.pose?.heading).toBe(30)
+  })
+
+  it('clamps rotation, wrist and heading and says so', () => {
+    const arm = limitLimb('right_arm', {
+      limb: 'right_arm',
+      raise: 90,
+      heading: -120,
+      rotation: 150,
+      wrist: -120,
+    })
+    expect(arm.pose).toMatchObject({ heading: -60, rotation: 90, wrist: -80 })
+    expect(arm.notes).toHaveLength(3)
+  })
+
+  it('rounds finger curls, spread and shrug into 0 to 100', () => {
+    const arm = limitLimb('left_arm', {
+      limb: 'left_arm',
+      raise: 0,
+      fingers: { index: -10, middle: 33.4, ring: 140 },
+      spread: 250,
+      shrug: 40.6,
+    })
+    expect(arm.pose).toEqual({
+      raise: 0,
+      heading: 0,
+      bend: 0,
+      fingers: { index: 0, middle: 33, ring: 100 },
+      spread: 100,
+      shrug: 41,
+    })
+  })
+
+  it('does not rest an arm that only shrugs or only moves its wrist', () => {
+    expect(limitLimb('left_arm', { limb: 'left_arm', raise: 0, shrug: 60 }).pose).not.toBeNull()
+    expect(limitLimb('left_arm', { limb: 'left_arm', raise: 0, wrist: 30 }).pose).not.toBeNull()
+    expect(limitLimb('left_arm', { limb: 'left_arm', raise: 0, rotation: 0 }).pose).toBeNull()
+  })
+
+  it('drops hand controls on legs but keeps hip rotation', () => {
+    expect(
+      limitLimb('left_leg', { limb: 'left_leg', raise: 30, rotation: 20, wrist: 30, shrug: 50 })
+        .pose,
+    ).toEqual({ raise: 30, heading: 0, bend: 0, rotation: 20 })
+  })
+})
+
+describe('raiseLimit', () => {
+  it('hits the anchors and goes in a straight line between them', () => {
+    expect(raiseLimit('arm', 0)).toBe(180)
+    expect(raiseLimit('arm', 180)).toBe(60)
+    expect(raiseLimit('arm', 135)).toBe(120)
+    expect(raiseLimit('arm', -20)).toBe(155)
+    expect(raiseLimit('leg', 45)).toBe(90)
+    expect(raiseLimit('leg', -60)).toBe(30)
+  })
+})
+
+describe('directionLabel', () => {
+  it('names the usual directions and gives degrees otherwise', () => {
+    expect(directionLabel(90)).toBe('out to the side')
+    expect(directionLabel(30)).toBe('at 30° out from the front')
+    expect(directionLabel(-20)).toBe('at 20° across your body')
+  })
+})
+
+describe('handCurls', () => {
+  it('is null when only a hand shape is set', () => {
+    expect(handCurls(pose(0, { hand: 'fist' }))).toBeNull()
+  })
+
+  it('starts from the hand shape and overrides the fingers that were set', () => {
+    expect(
+      handCurls(pose(0, { hand: 'fist', fingers: { index: 0, middle: 0 }, spread: 60 })),
+    ).toEqual({
+      curls: { thumb: 100, index: 0, middle: 0, ring: 100, pinky: 100 },
+      spread: 60,
+      thumbUp: false,
+    })
+  })
+
+  it('starts from a relaxed hand and keeps a raised thumb up', () => {
+    expect(handCurls(pose(0, { fingers: { pinky: 100 } }))?.curls).toEqual({
+      thumb: 25,
+      index: 25,
+      middle: 25,
+      ring: 25,
+      pinky: 100,
+    })
+    expect(handCurls(pose(0, { hand: 'thumbs_up', spread: 10 }))?.thumbUp).toBe(true)
   })
 })
 
@@ -180,8 +307,8 @@ describe('resolveLimbs', () => {
       ]),
     ).toEqual({
       poses: {
-        left_arm: { raise: 90, direction: 'front', bend: 0, palm: 'down' },
-        right_arm: { raise: 90, direction: 'front', bend: 0, palm: 'down' },
+        left_arm: { raise: 90, heading: 0, bend: 0, palm: 'down' },
+        right_arm: { raise: 90, heading: 0, bend: 0, palm: 'down' },
       },
       rested: ['left_leg'],
       notes: [],
@@ -214,6 +341,24 @@ describe('describeLimbs', () => {
     ).toEqual([
       'left arm down, elbow bent 90°, hand in a fist',
       'right leg lifted 45° to the front, knee bent 90°',
+    ])
+  })
+
+  it('describes fingers, rotation, wrist, shrug and an exact heading', () => {
+    expect(
+      describeLimbs({
+        right_arm: pose(90, {
+          heading: 30,
+          bend: 90,
+          rotation: 60,
+          wrist: 40,
+          shrug: 50,
+          fingers: { thumb: 100, index: 0, middle: 0, ring: 100, pinky: 100 },
+          spread: 60,
+        }),
+      }),
+    ).toEqual([
+      'right arm raised 90° at 30° out from the front, elbow bent 90°, upper arm turned 60° outward, shoulder pulled up 50%, wrist bent 40° back, thumb, ring and pinky curled, index and middle straight, fingers spread',
     ])
   })
 

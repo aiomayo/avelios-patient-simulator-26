@@ -5,7 +5,9 @@ export const CAMERA_TOOL_NAME = 'look_at_student'
 export const CAMERA_TOOL_DESCRIPTION =
   "Look at the student through their webcam. You get up to three photos: from the start and middle of the student's last words and from right now. " +
   'Call this before you answer whenever the student shows you something, asks you to copy them ("can you do that", "like me", "do this"), asks what you see, or talks about their own posture, gesture or movement. ' +
-  `To copy a pose, look first, then call ${BODY_TOOL_NAME} with the pose you saw. ` +
+  `To copy a pose, look first, then call ${BODY_TOOL_NAME} once with everything you saw. ` +
+  'Go through it in order: for each arm the student moves, its direction (heading), how high it is (raise), the elbow (bend), where the forearm points (rotation), the palm and the wrist, then how far each finger is curled, the spread and a shrug; then their head (head_angle) and upper body (torso). ' +
+  'Judge front versus side from how short the arm looks: an arm pointing at the camera looks short. Use the newest photo, which is the sharpest, for the final pose. ' +
   'The photos are not mirrored: the right side of the student appears on the left of the photo. Copy with the same side of your own body that the student uses. ' +
   'If the result says the camera is off, ask the student to turn it on.'
 
@@ -21,6 +23,8 @@ export const CAMERA_DEFAULTS = {
   freshMs: 2_000,
   maxWidth: 768,
   jpegQuality: 70,
+  detailWidth: 1280,
+  detailQuality: 85,
   keptCalls: 2,
 } as const
 

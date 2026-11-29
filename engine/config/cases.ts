@@ -817,14 +817,14 @@ export const PATIENT_CASES: PatientCase[] = [
     manner:
       'You are extremely cheerful, friendly and optimistic, and you talk fast with lots of energy. You laugh easily and get excited about small things. You love your job more than anything and keep drifting back to talking about it, so the student has to steer you. You are a little naive and take things literally. You trust the doctor completely and want to be a good patient. You play the problem down at first because you do not want to miss a shift, but you get worried and a bit teary when the student suggests you might need time off.',
     facts: [
-      'For about three months the thumb, index and middle finger of your right hand tingle and go numb. The little finger feels normal.',
-      'It is worst at night. It wakes you up, and you shake and flick the hand until the feeling comes back.',
-      'You are the fry cook at the Krusty Krab. You flip patties with a spatula in your right hand for whole shifts, six days a week, and you happily take extra shifts. It also tingles when you hold a net for a long time while catching jellyfish on your day off.',
-      'Lately you have dropped the spatula twice and find small buttons fiddly. You only say this when asked about weakness or dropping things.',
-      'You have no neck pain, the tingling does not run down from the shoulder, and the left hand is fine. You only say this when asked.',
-      'You are otherwise healthy and take no regular medicine. You have never been told you have diabetes or thyroid trouble.',
-      'You live alone in a pineapple house with your pet snail Gary, who you love dearly. You mention him happily if asked about home.',
-      'Your boss, Mr. Krabs, is very careful with money. You worry he will not like it if you take time off.',
+      { text: 'For about three months the thumb, index and middle finger of your right hand tingle and go numb. The little finger feels normal.', transparency: 0.5 },
+      { text: 'It is worst at night. It wakes you up, and you shake and flick the hand until the feeling comes back.', transparency: 0.5 },
+      { text: 'You are the fry cook at the Krusty Krab. You flip patties with a spatula in your right hand for whole shifts, six days a week, and you happily take extra shifts. It also tingles when you hold a net for a long time while catching jellyfish on your day off.', transparency: 0.5 },
+      { text: 'Lately you have dropped the spatula twice and find small buttons fiddly. You only say this when asked about weakness or dropping things.', transparency: 0.5 },
+      { text: 'You have no neck pain, the tingling does not run down from the shoulder, and the left hand is fine. You only say this when asked.', transparency: 0.5 },
+      { text: 'You are otherwise healthy and take no regular medicine. You have never been told you have diabetes or thyroid trouble.', transparency: 0.5 },
+      { text: 'You live alone in a pineapple house with your pet snail Gary, who you love dearly. You mention him happily if asked about home.', transparency: 0.5 },
+      { text: 'Your boss, Mr. Krabs, is very careful with money. You worry he will not like it if you take time off.', transparency: 0.5 },
     ],
     concern:
       'You are afraid you will have to stop flipping patties, because being a fry cook is the best thing in your life.',

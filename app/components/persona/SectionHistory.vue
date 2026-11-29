@@ -16,13 +16,37 @@
       hint="How they speak and behave."
       :error="error('manner')"
     />
-    <PaperLines
-      v-model="file.facts"
+    <PaperGroup
       label="What the patient knows"
-      hint="One fact per line. The patient only shares these when asked."
+      hint="Add a transparency from 0 (avoid) to 1 (may be shared proactively)."
       add-label="Add a fact"
       :error="error('facts')"
-    />
+      @add="addFact"
+    >
+      <div v-for="(fact, index) in file.facts" :key="index" class="grid gap-2 py-2">
+        <PaperLine
+          :model-value="fact.text"
+          :label="`What the patient knows, line ${index + 1}`"
+          @update:model-value="setFactText(index, $event)"
+          @remove="removeFact(index)"
+          @erase="removeFact(index)"
+          @enter="addFact(index + 1)"
+        />
+        <label class="grid grid-cols-[auto_3rem_1fr] items-center gap-3 px-10 text-sm">
+          <span>Transparency</span>
+          <output>{{ fact.transparency.toFixed(2) }}</output>
+          <input
+            type="range"
+            min="0"
+            max="1"
+            step="0.05"
+            :value="fact.transparency"
+            :aria-label="`Transparency for fact ${index + 1}`"
+            @input="setFactTransparency(index, $event)"
+          />
+        </label>
+      </div>
+    </PaperGroup>
     <PaperField
       v-model="file.concern"
       label="What worries them"
@@ -52,5 +76,24 @@ const file = defineModel<PatientCase>({ required: true })
 
 function error(path: string) {
   return fieldError(props.issues, path)
+}
+
+function setFactText(index: number, text: string) {
+  const fact = file.value.facts[index] ?? { text: '', transparency: 0.5 }
+  file.value.facts[index] = { text, transparency: fact.transparency }
+}
+
+function setFactTransparency(index: number, event: Event) {
+  const transparency = Number((event.target as HTMLInputElement).value)
+  const fact = file.value.facts[index] ?? { text: '', transparency: 0.5 }
+  file.value.facts[index] = { text: fact.text, transparency }
+}
+
+function addFact(index = file.value.facts.length) {
+  file.value.facts.splice(index, 0, { text: '', transparency: 0.5 })
+}
+
+function removeFact(index: number) {
+  file.value.facts.splice(index, 1)
 }
 </script>

@@ -39,7 +39,7 @@ const PERSONA_GUIDE = [
     '- Use British English, plain words and short sentences.',
     '- Write manner, facts and concern to the patient as "you", the way an actor is briefed.',
     '- In manner, set how talkative and how friendly the patient is, how much pain shows, and whether they play their symptoms down or exaggerate them.',
-    '- In facts, give one fact per line: symptoms with onset, character and timing, past illnesses, medication, allergies, family, smoking, alcohol, work and home life. Include details that matter for the diagnosis and a few that do not. When the patient holds a fact back, say exactly when it comes out, for example "You mention it only when asked whether the pain goes anywhere else."',
+    '- In facts, give one fact per line: symptoms with onset, character and timing, past illnesses, medication, allergies, family, smoking, alcohol, work and home life. Include details that matter for the diagnosis and a few that do not. Every fact has a transparency from 0 to 1: 1 may be shared proactively, below 1 is never shared proactively, and 0 means the patient avoids the subject even when directly asked. Say when a held-back fact comes out.',
     '- The patient never names the diagnosis and does not use medical words a lay person would not know.',
     '- Keep the medicine right: the story, the vitals, the differentials and the teaching point must fit the diagnosis and each other.',
     `- In medications, pick only from this catalogue, by id: ${MEDICATIONS.map(({ id, name }) => `${id} (${name})`).join(', ')}. Mark the first-line medicines for this patient as indicated and the tempting but harmful ones as avoid, each with a one-sentence rationale.`,

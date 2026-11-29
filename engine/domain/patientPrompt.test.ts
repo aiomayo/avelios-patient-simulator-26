@@ -12,8 +12,27 @@ describe('buildPatientInstructions', () => {
       expect(prompt).toContain(patientCase.name)
       expect(prompt).toContain(String(patientCase.age))
       expect(prompt).toContain(patientCase.concern)
-      for (const fact of patientCase.facts) expect(prompt).toContain(fact)
+      for (const fact of patientCase.facts) {
+        expect(prompt).toContain(fact.text)
+        expect(prompt).toContain(fact.transparency.toFixed(2))
+      }
     }
+  })
+
+  it('states proactive, asked-only and avoidance disclosure rules', () => {
+    const patientCase = {
+      ...PATIENT_CASES[0]!,
+      facts: [
+        { text: 'You share this immediately', transparency: 1 },
+        { text: 'You share this only when asked', transparency: 0.5 },
+        { text: 'You avoid this even when directly asked', transparency: 0 },
+      ],
+    }
+    const prompt = buildPatientInstructions(patientCase)
+    expect(prompt).toContain('May be shared proactively')
+    expect(prompt).toContain('Share only when asked')
+    expect(prompt).toContain('Avoid the subject')
+    expect(prompt).toContain('facts below 1 are never shared proactively')
   })
 
   it('lists the sounds the voice can make', () => {

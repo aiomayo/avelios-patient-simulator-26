@@ -1,5 +1,5 @@
 import { type SQL, type SQLWrapper, sql } from 'drizzle-orm'
-import { check, index, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core'
+import { check, index, integer, primaryKey, real, sqliteTable, text } from 'drizzle-orm/sqlite-core'
 import { AVATAR_MOODS, AVATAR_RIGS } from '../engine/schemas/avatar'
 import {
   CASE_DIFFICULTIES,
@@ -107,6 +107,7 @@ export const personaLines = sqliteTable(
     kind: text({ enum: PERSONA_LINE_KINDS }).notNull(),
     position: integer().notNull(),
     text: text().notNull(),
+    transparency: real().notNull().default(1),
   },
   (table) => [
     primaryKey({ columns: [table.personaId, table.kind, table.position] }),

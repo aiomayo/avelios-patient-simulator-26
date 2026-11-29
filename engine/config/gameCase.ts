@@ -10,37 +10,81 @@ export interface Requirement {
   value: string
 }
 
-export const CASE_FEATURES = [
-  'Talk to your patient by voice. They answer out loud, and cough, sigh and laugh.',
-  '3D patients who react while you take the history.',
-  'Measure blood pressure, oxygen and temperature.',
-  'Prescribe from a real medication list.',
-  'Write your diagnosis on the clipboard and get it scored.',
-  'Debrief with the transcript and the vitals.',
-  'Create your own patients in the persona editor.',
+export interface Control {
+  key: string
+  action: string
+}
+
+export const CASE_TITLE = 'Avelios Patient Simulator 26'
+
+export const CASE_SUBTITLE = 'A voice-first training app for medical students.'
+
+export const CASE_STEPS = [
+  'Choose one of eight patients.',
+  'Ask your questions out loud, or type them.',
+  'Take the pulse, blood pressure, oxygen saturation or temperature.',
+  'Write down your diagnosis, differentials and treatment.',
+  'Read the debrief and your score.',
 ]
 
-export const CASE_CREDITS = ['Sebastian Stepper', 'Manuel Kienlein', 'map-per']
+export const CASE_FEATURES = [
+  'Interrupt the patient whenever you like. On a Mac they can cough, sigh and laugh.',
+  'The 3D patient lip-syncs as they speak and moves when you ask.',
+  'Turn on the webcam, say "do what I do" and the patient copies you.',
+  'Some facts come up on their own, others only when you ask.',
+  'The diagnosis counts 50 points, differentials 20, treatment and reasoning 15 each.',
+  'Edit any patient, or let Claude write a new one from a single line.',
+  'On Apple Silicon each voice is cloned from a short sample.',
+  'Every consultation is saved and can be opened again.',
+]
 
-export const CASE_TAGLINE = 'The patient is waiting.'
+export const CASE_CONTROLS: Control[] = [
+  { key: 'M', action: 'Mute or unmute the microphone' },
+  { key: 'C', action: 'Turn the camera on or off' },
+  { key: 'K', action: 'Open or close the instrument kit' },
+  { key: 'E', action: 'End the interview' },
+  { key: 'D', action: 'Debug panel' },
+]
+
+export const CASE_CREDITS = [
+  'Sebastian Stepper, Manuel Kienlein, Felix Hahn',
+  'Avatar: TalkingHead by met4citizen',
+  'Medication photos: Wikimedia Commons',
+  'MIT licence, 2026',
+]
+
+export const CASE_HEADLINE = ['Talk. Examine.', 'Diagnose.']
+
+export const CASE_STICKER = { value: '8', label: 'patients' }
 
 export const CASE_BLURB =
-  'Ask your questions out loud and your patient answers in their own voice. Take the history, measure the vitals, prescribe, and write down your diagnosis. Then see how you did.'
+  'Speak in your own words and your patient answers out loud, in their own voice. Take the history, examine them, commit to a diagnosis and get scored.'
 
 export const CASE_HIGHLIGHTS = [
   'Real conversations by voice',
-  'Lifelike 3D patients',
-  'Scored diagnosis and debrief',
+  '3D patients with lip-sync',
+  'A patient who copies your pose',
+  'Four instruments to examine with',
+  'A scored debrief with feedback',
+  'New patients written by Claude',
 ]
 
-export const CASE_FINE_PRINT = 'Microphone required.'
+export const CASE_SHOTS = {
+  src: '/case-shots.webp',
+  size: { width: 520, height: 325 },
+  captions: ['Interview', 'Diagnose', 'Debrief'],
+  tilts: [-3, 2, -2],
+} as const
+
+export const CASE_FINE_PRINT =
+  'Requires a microphone, Node.js 24, a LiveKit Cloud project and an Anthropic API key. The speech models run on your machine. MIT licence.'
 
 export const CASE_REQUIREMENTS: Requirement[] = [
-  { label: 'OS', value: 'macOS, Linux or Windows' },
-  { label: 'Processor', value: 'Apple M1 or newer recommended' },
+  { label: 'OS', value: 'macOS, or Linux and Windows with Docker' },
+  { label: 'Processor', value: 'Apple Silicon recommended' },
   { label: 'Memory', value: '16 GB RAM' },
-  { label: 'Graphics', value: 'Browser with WebGL 2' },
-  { label: 'Storage', value: '1.2 GB for the speech models' },
+  { label: 'Graphics', value: 'Any browser with WebGL 2' },
+  { label: 'Storage', value: 'About 1.2 GB for the speech models' },
 ]
 
 export const CASE_SIZE = { width: 1.4, height: 1.9, depth: 0.14, wall: 0.012 } as const
@@ -81,7 +125,15 @@ export const CASE_PAPER: Rect = { x: 132, y: 206, width: 452, height: 808 }
 
 export const CASE_PAPER_TEXT: Rect = { x: 150, y: 238, width: 415, height: 755 }
 
-export const CASE_BLURB_TEXT: Rect = { x: 50, y: 170, width: 420, height: 420 }
+export const CASE_HEADLINE_TEXT: Rect = { x: 50, y: 44, width: 580, height: 130 }
+
+export const CASE_STICKER_AT = { x: 742, y: 112, radius: 72 }
+
+export const CASE_BLURB_TEXT: Rect = { x: 50, y: 196, width: 430, height: 380 }
+
+export const CASE_SHOTS_BOX: Rect = { x: 46, y: 640, width: 784, height: 216 }
+
+export const CASE_FINE_PRINT_TEXT: Rect = { x: 54, y: 872, width: 780, height: 40 }
 
 export const CASE_REQUIREMENTS_BOX: Rect = { x: 54, y: 925, width: 442, height: 186 }
 

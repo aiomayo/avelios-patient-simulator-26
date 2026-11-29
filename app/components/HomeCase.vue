@@ -9,13 +9,29 @@
     <canvas v-if="shown" ref="canvas" class="case-canvas" aria-hidden="true" />
 
     <section class="sr-only">
-      <h2>Key features</h2>
+      <h2>{{ CASE_HEADLINE.join(' ') }}</h2>
+      <p>{{ CASE_BLURB }}</p>
+      <ul>
+        <li v-for="highlight in CASE_HIGHLIGHTS" :key="highlight">{{ highlight }}</li>
+      </ul>
+      <h2>How to play</h2>
+      <ol>
+        <li v-for="step in CASE_STEPS" :key="step">{{ step }}</li>
+      </ol>
+      <h2>Features</h2>
       <ul>
         <li v-for="feature in CASE_FEATURES" :key="feature">{{ feature }}</li>
       </ul>
+      <h2>Controls</h2>
+      <dl>
+        <template v-for="control in CASE_CONTROLS" :key="control.key">
+          <dt>{{ control.key }}</dt>
+          <dd>{{ control.action }}</dd>
+        </template>
+      </dl>
       <h2>Credits</h2>
       <ul>
-        <li v-for="name in CASE_CREDITS" :key="name">{{ name }}</li>
+        <li v-for="credit in CASE_CREDITS" :key="credit">{{ credit }}</li>
       </ul>
       <h2>System requirements</h2>
       <dl>
@@ -24,12 +40,23 @@
           <dd>{{ requirement.value }}</dd>
         </template>
       </dl>
+      <p>{{ CASE_FINE_PRINT }}</p>
     </section>
   </dialog>
 </template>
 
 <script setup lang="ts">
-import { CASE_CREDITS, CASE_FEATURES, CASE_REQUIREMENTS } from '~engine/config/gameCase'
+import {
+  CASE_BLURB,
+  CASE_CONTROLS,
+  CASE_CREDITS,
+  CASE_FEATURES,
+  CASE_FINE_PRINT,
+  CASE_HEADLINE,
+  CASE_HIGHLIGHTS,
+  CASE_REQUIREMENTS,
+  CASE_STEPS,
+} from '~engine/config/gameCase'
 
 const dialog = useTemplateRef<HTMLDialogElement>('dialog')
 const canvas = useTemplateRef<HTMLCanvasElement>('canvas')

@@ -7,6 +7,7 @@ import {
   CASE_FRONT,
   CASE_INSIDE_LEFT,
   CASE_INSIDE_RIGHT,
+  CASE_SHOTS,
   CASE_SIZE,
   CASE_TEXTURE,
   CASE_VIEW,
@@ -61,17 +62,27 @@ interface Tween<T> {
 }
 
 async function build(canvas: HTMLCanvasElement, onDismiss: () => void): Promise<Stage> {
-  const [three, { OrbitControls }, { RoomEnvironment }, front, back, inside, discImage, edges] =
-    await Promise.all([
-      import('three'),
-      import('three/addons/controls/OrbitControls.js'),
-      import('three/addons/environments/RoomEnvironment.js'),
-      loadImage(CASE_FRONT.src),
-      loadImage(CASE_BACK.src),
-      loadImage(CASE_INSIDE_LEFT.src),
-      loadImage(CASE_DISC.src),
-      loadImage(CASE_EDGES.src),
-    ])
+  const [
+    three,
+    { OrbitControls },
+    { RoomEnvironment },
+    front,
+    back,
+    inside,
+    discImage,
+    edges,
+    shots,
+  ] = await Promise.all([
+    import('three'),
+    import('three/addons/controls/OrbitControls.js'),
+    import('three/addons/environments/RoomEnvironment.js'),
+    loadImage(CASE_FRONT.src),
+    loadImage(CASE_BACK.src),
+    loadImage(CASE_INSIDE_LEFT.src),
+    loadImage(CASE_DISC.src),
+    loadImage(CASE_EDGES.src),
+    loadImage(CASE_SHOTS.src),
+  ])
 
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   const { width: W, height: H, depth: D, wall } = CASE_SIZE
@@ -107,7 +118,7 @@ async function build(canvas: HTMLCanvasElement, onDismiss: () => void): Promise<
     return new three.MeshStandardMaterial({ map: texture(source), roughness: 0.6 })
   }
 
-  const backArt = backFace(back)
+  const backArt = backFace(back, shots)
   const paperArt = paperFace(inside)
   const faces = { back: backArt, paper: paperArt }
 

@@ -51,7 +51,7 @@ export const GeneratedPersonaSchema = z.object({
       'How the patient speaks and behaves, written to the patient as "you": how talkative and friendly, how much pain shows, whether they play symptoms down or up, and what they bring up unprompted',
     ),
   facts: z
-    .array(z.string())
+    .array(z.object({ text: z.string(), transparency: z.number().min(0).max(1) }))
     .describe(
       'What the patient knows about their illness and life, one fact per line, written to the patient as "you". A fact the patient holds back says when it comes out.',
     ),
@@ -138,7 +138,7 @@ export const PersonaDraftSchema = z.object({
     .max(INSTRUMENT_IDS.length),
   greeting: DraftText,
   manner: DraftText,
-  facts: DraftList,
+  facts: z.array(z.object({ text: DraftText, transparency: z.number().min(0).max(1) })).max(100),
   concern: DraftText,
   diagnosis: DraftText,
   differentials: DraftList,

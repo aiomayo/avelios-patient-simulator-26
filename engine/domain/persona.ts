@@ -1,5 +1,5 @@
 import { VITAL_TEMPLATES } from '../config/cases'
-import { type PatientCase, PatientCaseSchema } from '../schemas/case'
+import { type PatientCase, type PatientFact, PatientCaseSchema } from '../schemas/case'
 import { INSTRUMENT_IDS } from '../schemas/instrument'
 import { tidyCaseMedications } from './medication'
 
@@ -26,7 +26,7 @@ export function blankCase(): PatientCase {
     })),
     greeting: '',
     manner: '',
-    facts: [''],
+    facts: [{ text: '', transparency: 0.5 }],
     concern: '',
     diagnosis: '',
     differentials: [],
@@ -83,7 +83,9 @@ export function tidyCase(draft: PatientCase): PatientCase {
       unit: vital.unit.trim(),
       rationale: vital.rationale.trim(),
     })),
-    facts: filled(draft.facts),
+    facts: draft.facts
+      .map((fact): PatientFact => ({ text: fact.text.trim(), transparency: fact.transparency }))
+      .filter((fact) => fact.text.length > 0),
     differentials: filled(draft.differentials),
     medications: tidyCaseMedications(draft.medications ?? []),
     checklist: draft.checklist

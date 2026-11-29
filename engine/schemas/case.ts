@@ -25,6 +25,15 @@ export const ChecklistItemSchema = z.object({
   showInInterview: z.boolean().optional(),
 })
 
+export const PatientFactSchema = z.object({
+  text: z.string().min(1),
+  transparency: z.number().min(0).max(1),
+})
+
+export type PatientFact = z.infer<typeof PatientFactSchema>
+
+export const PatientFactListSchema = z.array(PatientFactSchema).min(1)
+
 export const VitalSchema = z.object({
   instrument: InstrumentIdSchema,
   label: z.string().min(1),
@@ -57,7 +66,7 @@ export const PatientCaseSchema = CaseSummarySchema.extend({
   vitals: z.array(VitalSchema),
   greeting: z.string().min(1),
   manner: z.string().min(1),
-  facts: z.array(z.string().min(1)).min(1),
+  facts: PatientFactListSchema,
   concern: z.string().min(1),
   diagnosis: z.string().min(1),
   differentials: z.array(z.string().min(1)),

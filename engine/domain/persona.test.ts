@@ -7,15 +7,15 @@ describe('blankCase', () => {
   it('has one vital per instrument and one line to start writing on', () => {
     const blank = blankCase()
     expect(blank.vitals.map((vital) => vital.instrument)).toEqual([...INSTRUMENT_IDS])
-    expect(blank.facts).toEqual([''])
+    expect(blank.facts).toEqual([{ text: '', transparency: 0.5 }])
     expect(blank.checklist).toHaveLength(1)
   })
 
   it('returns a fresh object each time', () => {
     const first = blankCase()
-    first.facts.push('changed')
+    first.facts.push({ text: 'changed', transparency: 0.5 })
     first.avatar.mood = 'angry'
-    expect(blankCase().facts).toEqual([''])
+    expect(blankCase().facts).toEqual([{ text: '', transparency: 0.5 }])
     expect(blankCase().avatar.mood).toBe('neutral')
   })
 })
@@ -49,12 +49,16 @@ describe('tidyCase', () => {
   it('trims text and drops blank lines', () => {
     const draft = blankCase()
     draft.name = '  Ada Lovelace '
-    draft.facts = [' first ', '', '   ']
+    draft.facts = [
+      { text: ' first ', transparency: 0.5 },
+      { text: '', transparency: 0.5 },
+      { text: '   ', transparency: 0.5 },
+    ]
     draft.differentials = ['', ' gastritis ']
     draft.checklist.push({ id: 'item-2', category: 'complaint', label: ' Asks about onset ' })
     const tidy = tidyCase(draft)
     expect(tidy.name).toBe('Ada Lovelace')
-    expect(tidy.facts).toEqual(['first'])
+    expect(tidy.facts).toEqual([{ text: 'first', transparency: 0.5 }])
     expect(tidy.differentials).toEqual(['gastritis'])
     expect(tidy.checklist).toEqual([
       { id: 'item-2', category: 'complaint', label: 'Asks about onset' },
@@ -73,7 +77,7 @@ describe('tidyCase', () => {
     draft.name = ' Ada '
     tidyCase(draft)
     expect(draft.name).toBe(' Ada ')
-    expect(draft.facts).toEqual([''])
+    expect(draft.facts).toEqual([{ text: '', transparency: 0.5 }])
   })
 
   it('leaves the existing cases as they are', () => {

@@ -14,6 +14,7 @@ CREATE TABLE `persona_line` (
 	`kind` text NOT NULL,
 	`position` integer NOT NULL,
 	`text` text NOT NULL,
+	`transparency` real DEFAULT 1 NOT NULL,
 	PRIMARY KEY(`persona_id`, `kind`, `position`),
 	FOREIGN KEY (`persona_id`) REFERENCES `persona`(`id`) ON UPDATE no action ON DELETE cascade,
 	CONSTRAINT "persona_line_kind" CHECK("persona_line"."kind" IN ('fact', 'differential', 'vocabulary'))

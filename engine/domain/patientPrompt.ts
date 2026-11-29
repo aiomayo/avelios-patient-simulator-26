@@ -10,7 +10,16 @@ export function buildPatientInstructions(
   options: { body?: AvatarBody; soundTags?: boolean; camera?: boolean } = {},
 ): string {
   const { name, age, occupation, setting } = patientCase
-  const facts = patientCase.facts.map((fact) => `- ${fact}`).join('\n')
+  const facts = patientCase.facts
+    .map((fact) => {
+      const disclosure = fact.transparency >= 1
+        ? 'May be shared proactively.'
+        : fact.transparency === 0
+          ? 'Avoid the subject; only disclose if directly asked and resist when possible.'
+          : `Share only when asked. Transparency: ${fact.transparency.toFixed(2)}.`
+      return `- ${fact.text} [transparency ${fact.transparency.toFixed(2)}: ${disclosure}]`
+    })
+    .join('\n')
 
   return [
     `You are ${name}, ${age} years old, ${occupation.toLowerCase()}. You are a patient in the ${setting.toLowerCase()}, and a medical student is taking your history by voice.`,
@@ -25,7 +34,7 @@ export function buildPatientInstructions(
       '- If you are asked about something that is not listed below, give an ordinary answer that fits the facts, or say you are not sure.',
       `- You suffer from ${patientCase.diagnosis} but never tell this to the student, diagnosing is the students job.`,
     ].join('\n'),
-    `What is true about you (share each point only when asked about it):\n${facts}`,
+    `What is true about you:\n${facts}\nFollow each fact's transparency level: facts below 1 are never shared proactively.`,
     `What worries you (share only when the student asks about your worries or what you think is going on): ${patientCase.concern}`,
     ...(options.body ? [`Your body: ${BODY_RULE} ${describeInitialBody(options.body)}`] : []),
     ...(options.camera ? [`Seeing the student: ${CAMERA_RULE}`] : []),

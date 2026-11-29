@@ -20,22 +20,24 @@ export const CASE_TITLE = 'Avelios Patient Simulator 26'
 export const CASE_SUBTITLE = 'A voice-first training app for medical students.'
 
 export const CASE_STEPS = [
-  'Choose one of eight patients.',
+  'Choose one of many clinical patient scenarios.',
   'Ask your questions out loud, or type them.',
   'Take the pulse, blood pressure, oxygen saturation or temperature.',
-  'Write down your diagnosis, differentials and treatment.',
+  'Write down your diagnosis, differentials and medical treatment.',
   'Read the debrief and your score.',
 ]
 
 export const CASE_FEATURES = [
-  'Interrupt the patient whenever you like. On a Mac they can cough, sigh and laugh.',
-  'The 3D patient lip-syncs as they speak and moves when you ask.',
-  'Turn on the webcam, say "do what I do" and the patient copies you.',
+    'Interact with the patient through your webcam.',
+    'The 3D patient lip-syncs as they speak and makes movements when you ask.',
+  'They can cough, sigh and laugh and feel pain.',
+    'Create own patient personas or let AI generate one by a single line.',
   'Some facts come up on their own, others only when you ask.',
-  'The diagnosis counts 50 points, differentials 20, treatment and reasoning 15 each.',
-  'Edit any patient, or let Claude write a new one from a single line.',
-  'On Apple Silicon each voice is cloned from a short sample.',
-  'Every consultation is saved and can be opened again.',
+    'Patient personas close to real clinical scenarios.',
+    'Advanced AI grading and feedback for your diagnosis.',
+    'Runs on your local laptop, without needing heavy GPU servers',
+    'Uses local LLMs or outsource it to cloud LLMs like Anthropic or OpenAI',
+    'Import own avatars or use your own voice',
 ]
 
 export const CASE_CONTROLS: Control[] = [
@@ -61,12 +63,12 @@ export const CASE_BLURB =
   'Speak in your own words and your patient answers out loud, in their own voice. Take the history, examine them, commit to a diagnosis and get scored.'
 
 export const CASE_HIGHLIGHTS = [
-  'Real conversations by voice',
-  '3D patients with lip-sync',
-  'A patient who copies your pose',
+  'Real conversations by voice and webcam',
+  '3D patients with lip-sync, mimics, movement gestures, personalities',
+  'A patient who copies your pose, makes a caught and feels pain',
   'Four instruments to examine with',
-  'A scored debrief with feedback',
-  'New patients written by Claude',
+  'A intelligent AI scored debrief with feedback for doctor',
+  'Create your own custom patients and training scenarios',
 ]
 
 export const CASE_SHOTS = {

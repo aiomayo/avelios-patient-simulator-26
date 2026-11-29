@@ -2,6 +2,8 @@
   <div class="mx-auto max-w-5xl px-5 pt-32 pb-16 sm:px-8 sm:pt-40">
     <HomeIntro v-if="!introFinished" @finish="introFinished = true" />
 
+    <img class="home-disc" src="/intro-disc.webp" width="850" height="850" alt="" />
+
     <nav class="fixed top-5 right-5 z-30 flex items-center gap-2 sm:right-8" aria-label="Records">
       <NuxtLink to="/history" class="button-ink focus-ring h-10 px-4">
         <UIcon name="i-lucide-history" class="size-4" />
@@ -48,3 +50,31 @@ const { data: cases, error, refresh } = await useFetch('/api/cases')
 
 useHead({ title: APP_NAME })
 </script>
+
+<style scoped>
+.home-disc {
+  position: fixed;
+  top: 1rem;
+  left: 0;
+  width: 6.5rem;
+  height: auto;
+  transform: translateX(-70%);
+  filter: drop-shadow(0 0.75rem 1.5rem rgb(15 23 42 / 0.16));
+  pointer-events: none;
+  user-select: none;
+}
+
+@media (min-width: 40rem) {
+  .home-disc {
+    width: 8rem;
+  }
+}
+
+@media (min-width: 75rem) {
+  .home-disc {
+    top: 50%;
+    width: min(34rem, 70svh, calc((100vw - 64rem) / 0.6));
+    transform: translate(-70%, -50%);
+  }
+}
+</style>

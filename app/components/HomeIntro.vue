@@ -51,6 +51,7 @@ const playing = ref(false)
 const leaving = ref(false)
 const soundBlocked = ref(false)
 let musicPlaying = false
+let previewRequested = false
 let run = 0
 let imageTimeout: ReturnType<typeof setTimeout> | undefined
 let exitTimeout: ReturnType<typeof setTimeout> | undefined
@@ -76,18 +77,34 @@ function playMusic() {
 }
 
 function musicStarted() {
+  if (!dialog.value?.open || music.value?.paused) return
   musicPlaying = true
   soundBlocked.value = false
   scheduleExit()
+}
+
+function stopMusic() {
+  const track = music.value
+  track?.pause()
+  if (track && track.currentTime > 0) track.currentTime = 0
+}
+
+function previewMusic() {
+  if (dialog.value?.open || previewRequested) return
+  previewRequested = true
+  void music.value?.play().catch(() => {})
+}
+
+function stopPreviewMusic() {
+  previewRequested = false
+  if (!dialog.value?.open) stopMusic()
 }
 
 function reset() {
   run += 1
   clearTimeout(imageTimeout)
   clearTimeout(exitTimeout)
-  const track = music.value
-  track?.pause()
-  if (track && track.currentTime > 0) track.currentTime = 0
+  stopMusic()
   playing.value = false
   leaving.value = false
   soundBlocked.value = false
@@ -109,6 +126,7 @@ async function start() {
   if (modal.open) return
 
   const started = ++run
+  stopMusic()
   modal.showModal()
   imageTimeout = setTimeout(skip, 1500)
   playMusic()
@@ -129,7 +147,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(reset)
-defineExpose({ start })
+defineExpose({ start, previewMusic, stopPreviewMusic })
 </script>
 
 <style scoped>
@@ -142,6 +160,8 @@ defineExpose({ start })
   --cover-offset: -31.5%;
   --disc-offset: 36.3%;
   --disc-stop-angle: 390deg;
+  --roll-delay: 0.56s;
+  --roll-duration: 1.22s;
   --exit-drop: 6svh;
   position: fixed;
   inset: 0;
@@ -224,11 +244,13 @@ defineExpose({ start })
 }
 
 .playing .intro-cover {
-  animation: slide-cover 1.22s var(--ease-glide) 0.56s both;
+  animation: slide-cover var(--roll-duration) var(--ease-glide) var(--roll-delay) both;
 }
 
 .playing .intro-disc {
-  animation: slide-disc 1.22s var(--ease-glide) 0.56s both;
+  animation:
+    slide-disc var(--roll-duration) var(--ease-glide) var(--roll-delay) both,
+    spin-disc 48s linear calc(var(--roll-delay) + var(--roll-duration)) infinite;
 }
 
 @keyframes slide-cover {
@@ -242,15 +264,26 @@ defineExpose({ start })
 
 @keyframes slide-disc {
   0% {
-    transform: translateX(0) rotate(0deg);
+    translate: 0;
+    rotate: 0deg;
     opacity: 0;
   }
   19% {
     opacity: 1;
   }
   100% {
-    transform: translateX(var(--disc-offset)) rotate(var(--disc-stop-angle));
+    translate: var(--disc-offset);
+    rotate: var(--disc-stop-angle);
     opacity: 1;
+  }
+}
+
+@keyframes spin-disc {
+  from {
+    rotate: var(--disc-stop-angle);
+  }
+  to {
+    rotate: calc(var(--disc-stop-angle) + 360deg);
   }
 }
 

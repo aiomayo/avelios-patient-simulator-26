@@ -8,6 +8,7 @@
       aria-label="Replay intro"
       @pointerenter="turnDisc"
       @pointerleave="turnDisc"
+      @pointermove="previewDisc"
       @click="intro?.start()"
     >
       <img ref="disc" src="/intro-disc.webp" width="850" height="850" alt="" />
@@ -60,9 +61,15 @@ const { data: cases, error, refresh } = await useFetch('/api/cases')
 const disc = useTemplateRef<HTMLImageElement>('disc')
 let discAnimation: Animation | undefined
 
+function previewDisc(event: PointerEvent) {
+  if (event.pointerType !== 'touch') intro.value?.previewMusic()
+}
+
 function turnDisc(event: PointerEvent) {
   const image = disc.value
   if (!image || event.pointerType === 'touch') return
+  const spinning = event.type === 'pointerenter'
+  if (!spinning) intro.value?.stopPreviewMusic()
   if (!window.matchMedia('(hover: hover) and (prefers-reduced-motion: no-preference)').matches) {
     discAnimation?.cancel()
     return
@@ -71,7 +78,6 @@ function turnDisc(event: PointerEvent) {
   const style = getComputedStyle(image)
   const { a, b } = new DOMMatrixReadOnly(style.transform)
   const angle = (Math.atan2(b, a) * 180) / Math.PI
-  const spinning = event.type === 'pointerenter'
   discAnimation?.cancel()
   discAnimation = image.animate(
     { transform: [`rotate(${angle}deg)`, `rotate(${spinning ? angle + 360 : 0}deg)`] },

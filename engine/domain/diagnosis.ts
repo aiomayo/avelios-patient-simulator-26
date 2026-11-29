@@ -66,7 +66,9 @@ export function buildDiagnosisPrompt(
         .map((differential, index) => `- ${differentialId(index)}: ${differential}`)
         .join('\n')
     : '(none)'
-  const facts = patientCase.facts.map((fact) => `- ${fact}`).join('\n')
+  const facts = patientCase.facts
+    .map((fact) => `- ${fact.text}`)
+    .join('\n')
   const vitals = patientCase.vitals
     .map((vital) => {
       const reading = `${vital.label}: ${vital.value}${vital.unit ? ` ${vital.unit}` : ''}`

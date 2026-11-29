@@ -209,7 +209,7 @@ describe('buildDiagnosisPrompt', () => {
     expect(prompt.user).toContain(`- ${bp.label}: ${bp.value} ${bp.unit} (not measured)`)
     expect(prompt.user).toContain(`Case diagnosis: ${heartAttack.diagnosis}`)
     expect(prompt.user).toContain(`- d1: ${heartAttack.differentials[0]}`)
-    expect(prompt.user).toContain(heartAttack.facts[0])
+    expect(prompt.user).toContain(heartAttack.facts[0]!.text)
     expect(prompt.user).toContain(
       'Student: Where is the pain?\nPatient: In the middle of my chest.',
     )

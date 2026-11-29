@@ -12,8 +12,23 @@ describe('buildPatientInstructions', () => {
       expect(prompt).toContain(patientCase.name)
       expect(prompt).toContain(String(patientCase.age))
       expect(prompt).toContain(patientCase.concern)
-      for (const fact of patientCase.facts) expect(prompt).toContain(fact)
+      for (const fact of patientCase.facts) expect(prompt).toContain(fact.text)
     }
+  })
+
+  it('explains proactive disclosure and low-transparency facts', () => {
+    const patientCase = {
+      ...PATIENT_CASES[0]!,
+      facts: [
+        { text: 'You mention this freely', transparency: 1 },
+        { text: 'You share this only if asked', transparency: 0.5 },
+        { text: 'You avoid this topic', transparency: 0 },
+      ],
+    }
+    const prompt = buildPatientInstructions(patientCase)
+    expect(prompt).toContain('never shared proactively')
+    expect(prompt).toContain('Transparency: 0.50')
+    expect(prompt).toContain('Avoid the subject')
   })
 
   it('lists the sounds the voice can make', () => {

@@ -42,7 +42,10 @@ function generated(overrides: Partial<GeneratedPersona> = {}): GeneratedPersona 
     vitals: { pulse: vital, bp: { ...vital, value: '120/80' }, spo2: vital, temp: vital },
     greeting: 'Hello.',
     manner: 'You are quiet.',
-    facts: ['You have coughed for two weeks.', '  '],
+    facts: [
+      { text: 'You have coughed for two weeks.', transparency: 0.5 },
+      { text: '  ', transparency: 0.5 },
+    ],
     concern: 'You fear it is cancer.',
     diagnosis: 'Community-acquired pneumonia',
     differentials: ['Bronchitis'],
@@ -98,8 +101,8 @@ describe('toPatientCase', () => {
       avatar: { model: 'sara.glb', rig: 'mpfb', mood: 'neutral' },
     })
     expect(PatientCaseSchema.safeParse(patient).success).toBe(true)
-    expect(patient.avatar).toEqual({ model: 'sara.glb', rig: 'mpfb', mood: 'sad' })
-    expect(patient.facts).toEqual(['You have coughed for two weeks.'])
+    expect(patient.avatar).toEqual({ model: 'mpfb.glb', rig: 'mpfb', mood: 'sad' })
+    expect(patient.facts).toEqual([{ text: 'You have coughed for two weeks.', transparency: 0.5 }])
   })
 
   it('fills vitals in instrument order with the template labels and units', () => {
@@ -211,7 +214,7 @@ describe('applyPersonaEdit', () => {
     const before = JSON.stringify(draft)
     applyPersonaEdit(draft, {
       changed: ['mood', 'facts'],
-      persona: fromDraft(draft, { facts: ['New.'] }),
+      persona: fromDraft(draft, { facts: [{ text: 'New.', transparency: 0.5 }] }),
       note: '',
     })
     expect(JSON.stringify(draft)).toBe(before)

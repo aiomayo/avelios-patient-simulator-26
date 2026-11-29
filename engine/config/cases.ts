@@ -859,7 +859,8 @@ export const PATIENT_CASES: PatientCase[] = [
       'Phalen',
       'splint',
     ],
-    avatar: { model: 'avatarsdk.glb', rig: 'avatarsdk', mood: 'happy' },
+    avatar: { model: 'spongebob.glb', rig: 'mpfb', mood: 'happy' },
+    voiceSample: 'spongebob.wav',
     checklist: [
       { id: 'intro', category: 'rapport', label: 'Introduces themselves and their role' },
       { id: 'open', category: 'rapport', label: 'Starts with an open question' },

@@ -1,7 +1,7 @@
 import { TURN_DEFAULTS, VOICE_DEFAULTS } from '../config/voice'
 import { BUNDLED_SPEAKER_CLIPS } from '../config/voiceSample'
 import type { PatientCase } from '../schemas/case'
-import { voiceSamplePath } from './voiceSample'
+import { voiceSamplePaths } from './voiceSample'
 import { type SpeechEnv, SpeechEnvSchema, VoiceEnvSchema } from '../schemas/voice'
 
 export type AnthropicEffort = 'low' | 'medium' | 'high'
@@ -137,8 +137,8 @@ export function resolveTtsSpeaker(
 ): TtsSpeaker {
   if (tts.caseVoices) return { voice: patient?.voice ?? tts.voice }
   if (!tts.referenceClips) return { voice: tts.voice }
-  const own = patient?.voiceSample && voiceSamplePath(patient.voiceSample)
-  if (own && sampleExists(own)) return { voice: tts.voice, referenceClip: own }
+  const own = patient?.voiceSample && voiceSamplePaths(patient.voiceSample).find(sampleExists)
+  if (own) return { voice: tts.voice, referenceClip: own }
   return {
     voice: tts.voice,
     referenceClip: tts.referenceClips[patient?.sex ?? VOICE_DEFAULTS.defaultSpeakerSex],

@@ -5,7 +5,7 @@ import {
   encodeWav,
   prepareVoiceSample,
   voiceSampleFileProblem,
-  voiceSamplePath,
+  voiceSamplePaths,
 } from '~engine/domain/voiceSample'
 
 const RATE = VOICE_SAMPLE.sampleRate
@@ -97,8 +97,11 @@ describe('checkVoiceSample', () => {
   })
 })
 
-describe('voiceSamplePath', () => {
-  it('points into the upload folder', () => {
-    expect(voiceSamplePath('doom.wav')).toBe('.data/voices/doom.wav')
+describe('voiceSamplePaths', () => {
+  it('looks in the upload folder before the samples shipped with the app', () => {
+    expect(voiceSamplePaths('doom.wav')).toEqual([
+      '.data/voices/doom.wav',
+      'public/voice-samples/doom.wav',
+    ])
   })
 })
